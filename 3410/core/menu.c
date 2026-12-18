@@ -48,6 +48,16 @@
 #define GAMES_MENU_ENTRIES 10
 #define TITLE_Y 12
 
+/* The main menu's Games icon is animated: its first picture stays for
+   GAMES_ICON_FIRST timer units, then the others follow one another every
+   GAMES_ICON_STEP, once, and it stops on the first. Measured in MAME, where
+   the first picture stays 1.64 s and the steps come 0.23 s apart. Showing
+   the entry again starts it over. */
+#define GAMES_ICON_X 4
+#define GAMES_ICON_Y 28
+#define GAMES_ICON_FIRST 211
+#define GAMES_ICON_STEP 30
+
 enum {
     SCREEN_MAIN,
     SCREEN_GAMES,         /* Games: Select game, Settings */
@@ -204,6 +214,18 @@ static uint16_t final_score;   /* its score */
 static uint8_t held = NO_KEY;  /* the button the game sees as held */
 static uint8_t seed_fixed;     /* the games' generator is never reseeded from the time */
 static uint16_t uptime;        /* menu_tick calls so far; seeds the games' generator */
+static uint8_t icon_steps;     /* steps of the Games icon's animation so far */
+static uint8_t icon_ticks;     /* timer units to its next step */
+static uint16_t icon_us;       /* time not yet turned into timer units */
+
+/* Shows the main menu, its Games icon starting over. */
+static void main_open(void)
+{
+    screen = SCREEN_MAIN;
+    icon_steps = 0;
+    icon_ticks = GAMES_ICON_FIRST;
+    icon_us = 0;
+}
 static uint8_t board_drawn;    /* the LCD holds the running game's picture */
 uint8_t menu_drew_picture;
 static uint8_t full_screen;    /* the full-screen variant was chosen */
@@ -552,6 +574,8 @@ static void draw_main(void)
     draw_hint();
     draw_header(text_menu, GAMES_MENU_NUMBER);
     font_draw(&font_large_bold, (CONTENT_WIDTH - font_text_width(&font_large_bold, text_games)) / 2, TITLE_Y, text_games, 1);
+    lcd_blit_strips(GAMES_ICON_X, GAMES_ICON_Y, GAMES_ICON_WIDTH, GAMES_ICON_HEIGHT,
+                    menu_games_icon + icon_steps % GAMES_ICON_PICTURES * GAMES_ICON_BYTES);
     draw_scrollbar(GAMES_MENU_NUMBER - 1, GAMES_MENU_ENTRIES);
     draw_softkeys(text_select, text_exit);
 }
@@ -707,7 +731,7 @@ static void native_settings(void)
 
 void menu_init(void)
 {
-    screen = SCREEN_MAIN;
+    main_open();
     games_item = game = game_top = 0;
     paused = 0;
     full_screen = 0;
@@ -1817,7 +1841,7 @@ static uint8_t handle_key(uint8_t key)
                 setting = 0;
             }
         } else if (key == MENU_KEY_BACK) {
-            screen = SCREEN_MAIN;
+            main_open();
         }
         break;
     case SCREEN_SELECT:
@@ -2012,6 +2036,18 @@ uint8_t menu_tick(void)
     uptime++;
     games_rumble_elapse(MENU_FRAME_US);
     switch (screen) {
+    case SCREEN_MAIN:
+        if (icon_steps == GAMES_ICON_PICTURES)
+            break;
+        for (icon_us += MENU_FRAME_US; icon_us >= GAMES_UNIT_US; icon_us -= GAMES_UNIT_US) {
+            if (--icon_ticks)
+                continue;
+            icon_ticks = GAMES_ICON_STEP;
+            changed = 1;
+            if (++icon_steps == GAMES_ICON_PICTURES)
+                break;
+        }
+        break;
     case SCREEN_SI_TITLE:
     case SCREEN_SI_PLAY:
     case SCREEN_SI_DEMO:
@@ -2176,7 +2212,8 @@ static void draw_phone(void)
 /* The full-screen menus made at build time (native_tiles.h), numbered:
    Games, Select game, About, Game options, the mazes, the settings with
    each combination of the switches' values, Snake II's menu without and
-   with Continue, the instructions' pages, and the first screen. */
+   with Continue, the instructions' pages, and the first screen with each
+   picture of its icon. */
 #define NATIVE_ID_GAMES 0
 #define NATIVE_ID_SELECT 1
 #define NATIVE_ID_ABOUT 2
@@ -2187,7 +2224,7 @@ static void draw_phone(void)
 #define NATIVE_ID_GAME (NATIVE_ID_SETTINGS + (1 << NATIVE_SWITCHES))
 #define NATIVE_ID_HELP (NATIVE_ID_GAME + 2)
 #define NATIVE_ID_MAIN (NATIVE_ID_HELP + HELP_PAGES)
-#define NATIVE_ID_END (NATIVE_ID_MAIN + 1)
+#define NATIVE_ID_END (NATIVE_ID_MAIN + GAMES_ICON_PICTURES)
 
 /* The full-screen menus with a cursor, and where it is. */
 static uint8_t native_listed(void)
@@ -2221,7 +2258,7 @@ uint16_t menu_native_id(void)
 
     switch (screen) {
     case SCREEN_MAIN:
-        return NATIVE_ID_MAIN;
+        return (uint16_t)(NATIVE_ID_MAIN + icon_steps % GAMES_ICON_PICTURES);
     case SCREEN_GAMES:
         return NATIVE_ID_GAMES;
     case SCREEN_SELECT:
@@ -2286,9 +2323,10 @@ uint8_t menu_native_draw(uint16_t id)
     } else if (id < NATIVE_ID_HELP) {
         screen = SCREEN_GAME;
         paused = (uint8_t)(id - NATIVE_ID_GAME);
-    } else if (id == NATIVE_ID_MAIN) {
+    } else if (id >= NATIVE_ID_MAIN) {
         screen = SCREEN_MAIN;
         full_screen = 0;
+        icon_steps = (uint8_t)(id - NATIVE_ID_MAIN);
         lcd_view_phone();
         draw_main();
         return NATIVE_DRAWN;

@@ -86,8 +86,7 @@ What is there so far:
   phone it is under Games, More games; the port lists it sixth in Select
   game, as a game got for the phone. See [docs/munkiki.md](docs/munkiki.md);
 
-Not yet: the Chapters note's tick, the main menu's
-Games icon and the lists' sliding highlight. Opening another game drops a
+Not yet: the Chapters note's tick and the lists' sliding highlight. Opening another game drops a
 paused game of Bumper, Space Impact or Munkiki's Castles on the Game Boy:
 they share its cartridge RAM.
 

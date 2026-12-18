@@ -305,8 +305,8 @@ start.
 
 The Games page, Settings pages and Instructions layout are carried over
 from the 3310 port. The 3410's own pages for these were never mapped or
-measured, and the main menu's Games icon is missing, which `make
-check-menus` reports.
+measured. The main menu's Games icon is the phone's seven pictures,
+unpacked from its picture table; when each is shown was timed in MAME.
 
 ## What would move the most
 
