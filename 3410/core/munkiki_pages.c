@@ -433,8 +433,9 @@ static void hud_digits(int16_t x, int16_t y, uint16_t value)
 }
 
 /* The frame onto the LCD view, marking the cells that changed. The view
-   is at a multiple of eight in both directions, so a byte of the frame is
-   a cell's row. A row is compared whole first, unrolled (a loop here is
+   is at a multiple of eight across, so a byte of the frame is a cell's
+   row; down it need not be (the GBA's is not), so the first cells may
+   have fewer than eight of the frame's rows. A row is compared whole first, unrolled (a loop here is
    slow on the Game Boy, and the library's memcmp has no room in its
    bank); only a changed row is gone through for its cells. */
 static void frame_present(void)
@@ -444,7 +445,7 @@ static void frame_present(void)
     uint8_t *cells = lcd_dirty + (uint16_t)(lcd_view_y >> 3) * LCD_CELLS_X + (lcd_view_x >> 3);
     const uint8_t *src = mk_frame;
 
-    for (y = 0, band = 0; y < MK_H; y++, src += MK_STRIDE, dst += LCD_STRIDE) {
+    for (y = 0, band = (uint8_t)(lcd_view_y & 7); y < MK_H; y++, src += MK_STRIDE, dst += LCD_STRIDE) {
         if (((dst[0] ^ src[0]) | (dst[1] ^ src[1]) | (dst[2] ^ src[2]) | (dst[3] ^ src[3]) | (dst[4] ^ src[4])
              | (dst[5] ^ src[5]) | (dst[6] ^ src[6]) | (dst[7] ^ src[7]) | (dst[8] ^ src[8]) | (dst[9] ^ src[9])
              | (dst[10] ^ src[10]) | (dst[11] ^ src[11])) != 0) {
