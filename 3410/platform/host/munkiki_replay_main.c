@@ -9,7 +9,10 @@
    0-9, star, hash, up, down, left, right, fire (the Navi key) and soft2
    (the C key); "select N" chooses entry N of the list shown; "back" and
    "more" are the soft keys; "frame FILE" writes the screen as a PGM
-   (into OUT_DIR when given); "# ..." is a comment. The state lines are
+   (into OUT_DIR when given); "# ..." is a comment. Two more are for
+   looking at a picture and are not the harness's: "level N" puts the
+   game in level N and "place X Z F" stands Munkiki on a cell, facing F
+   (0 to 3). The state lines are
    written to stdout: "T n", then "K ...", "D ...", "C ...", "BZ ...",
    "BD ...", "BA ...", "CL ...", "CK ...", the JAR's field names, and
    "S ..." the sounds the tick played. */
@@ -21,6 +24,7 @@
 #include "games.h"
 #include "lcd.h"
 #include "munkiki.h"
+#include "munkiki_int.h"
 #include "pgm.h"
 #include "sound.h"
 
@@ -130,6 +134,18 @@ int main(int argc, char **argv)
         } else if (!strcmp(word, "more")) {
             munkiki_key(MK_KEY_SELECT, 1);
             munkiki_key(MK_KEY_SELECT, 0);
+        } else if (!strcmp(word, "level")) {
+            /* Not a key: puts the game in a level, to look at its picture. */
+            sscanf(line, "%*s %d", &n);
+            mk_world_load((uint8_t)n);
+        } else if (!strcmp(word, "place")) {
+            /* Nor is this: stands him on a cell, x and z, facing 0 to 3. */
+            int x, z, f;
+
+            sscanf(line, "%*s %d %d %d", &x, &z, &f);
+            mk.px = (int32_t)x << 16;
+            mk.pz = (int32_t)z << 16;
+            mk.facing = (int32_t)f << 16;
         } else if (!strcmp(word, "frame")) {
             char path[1024];
 
