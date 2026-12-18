@@ -352,6 +352,11 @@ def main():
     # The textures and the keypad.
     for name in ("note", "key", "warp", "life", "kb", "ky"):
         rows, w, h = png_rows(jar.read(name + ".png"))
+        if name not in ("kb", "ky"):
+            # A texture goes on the phone's screen the other way about:
+            # its white is the dark pixels (a note is a dark ring and a
+            # dark note on a light diamond). Their widths are whole bytes.
+            rows = bytes(~v & 255 for v in rows)
         header.append(f"extern const uint8_t munkiki_png_{name}[{len(rows)}]; /* {w}x{h} */")
         (text_out if name in ("kb", "ky") else gfx).append(c_bytes(f"munkiki_png_{name}", rows))
 
