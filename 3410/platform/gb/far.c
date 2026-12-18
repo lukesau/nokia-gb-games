@@ -131,6 +131,15 @@ void far_draw_score_box(uint16_t value, uint8_t y, uint8_t medals)
     far_bank(was);
 }
 
+void far_draw_score_box_of(uint32_t value, uint8_t digits, uint8_t y, uint8_t medals)
+{
+    uint8_t was = far_mapped;
+
+    far_bank(BANK_SNAKE);
+    draw_score_box_of(value, digits, y, medals);
+    far_bank(was);
+}
+
 /* The full-screen menus made at build time: native_tiles.c and the
    screens in one bank, their tiles in the next. */
 const uint8_t native_bank = BANK_NATIVE, native_tile_bank = BANK_NATIVE_TILES;

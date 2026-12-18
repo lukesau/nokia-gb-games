@@ -50,7 +50,7 @@ Boy. Left:
 2. What the 3310 and 3410 share moved into `common/`: rand, sounds,
    sprite, the GB start-up, cart RAM saves, the GBA start-up.
 3. The GBA build at 2x.
-4. Bumper: a new game, mapped from the firmware first. (Link5 is done.)
+4. Bumper and Link5: done.
 5. Leftovers: the Games icon, the Chapters note's tick, the lists' sliding
    highlight.
 

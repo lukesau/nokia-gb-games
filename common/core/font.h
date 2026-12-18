@@ -18,6 +18,7 @@ struct font {
     const uint16_t *columns;
 };
 
+uint8_t font_height(const struct font *font);
 uint8_t font_char_width(const struct font *font, char c);
 uint8_t font_text_width(const struct font *font, const char *text);
 

@@ -44,6 +44,17 @@ What is there so far:
   Game Boy the phone's search at the hardest level runs at about 60% of
   the phone's pace on a DMG and at full pace on a Game Boy Color or
   Advance;
+- Bumper: pinball on the phone's two tables, the Snake table and the Golf
+  table, each 96 by 144 pixels scrolling under the score: the ball, the
+  flippers, the plunger, the nudges with their tilt, the bumpers,
+  targets, lanes, holes, the ramp and the extra balls, tick for tick as
+  the phone's code plays them and drawn to the pixel (checked against the
+  firmware's routines run in an emulator, see below); a pause and
+  Continue; its title, its menu (New game, High scores, Tables,
+  Instructions), the High scores page with a best score for each table,
+  the game-over picture, and the Instructions' five texts with their four
+  demos. On the Game Boy the game keeps the phone's pace and shows about
+  ten pictures a second of the phone's fifteen;
 - Link5: five in a row on a 15 by 15 board against the phone, frame for
   frame as the phone plays it at its three levels, under both rules
   (Beginner, and Professional, where black may not make two threes, two
@@ -59,12 +70,14 @@ What is there so far:
   long, see `../common/core/rumble.h`), and the games' sounds: Snake
   II's eat, death and game over, and every one of Space Impact's,
   Bantumi's and Link5's, which their replays check against the phone's, call for
-  call;
+  call, and Bumper's, checked the same way against the firmware's code;
 - the top score and the chosen level, maze and beans, kept in
   battery-backed cartridge RAM.
 
-Not yet: Bumper, the Chapters note's tick, the main menu's
-Games icon and the lists' sliding highlight.
+Not yet: the Chapters note's tick, the main menu's
+Games icon and the lists' sliding highlight. Opening another game drops a
+paused game of Bumper or Space Impact on the Game Boy: they share its
+cartridge RAM.
 
 The game is shown at the phone's size, in the middle of the Game Boy's
 screen. Start on the first screen picks the full-screen variant, whose
@@ -80,17 +93,17 @@ full-screen variant's menus at the GBA's size, its Snake II board 29 by 17
 cells shown at 2x over the whole screen. The keys are the same; the
 vibrator drives a rumble cartridge's motor.
 
-| | Menus | Snake II | Space Impact | Bantumi | Link5 |
-|---|---|---|---|---|---|
-| D-pad | up and down | steer (2, 4, 6, 8) | fly (8, 0, *, #) | left and right move the hand (4, 6), up passes the first move (#) | move the cursor (2, 4, 6, 8) |
-| A | select | turn clockwise (#) | fire (1) | sow (5) | place a tile (5) |
-| B | back | turn anticlockwise (*) | special weapon (4) | hint, at level 1 (*) | |
-| Start, Select | select | pause | pause | pause | pause |
+| | Menus | Snake II | Space Impact | Bumper | Bantumi | Link5 |
+|---|---|---|---|---|---|---|
+| D-pad | up and down | steer (2, 4, 6, 8) | fly (8, 0, *, #) | left: left flipper (1); up: both (2); down: plunger (5); right: nudge right (6) | left and right move the hand (4, 6), up passes the first move (#) | move the cursor (2, 4, 6, 8) |
+| A | select | turn clockwise (#) | fire (1) | right flipper (3), and the plunger | sow (5) | place a tile (5) |
+| B | back | turn anticlockwise (*) | special weapon (4) | nudge left (4) | hint, at level 1 (*) | |
+| Start, Select | select | pause | pause | pause | pause | pause |
 
 See [docs/plan.md](docs/plan.md) and, in the RE fork,
 `docs/games_applications_3410.md`, `docs/games_snake2_3410.md`,
-`docs/games_si_3410.md`, `docs/games_bantumi_3410.md` and
-`docs/games_link5_3410.md`.
+`docs/games_si_3410.md`, `docs/games_bumper_3410.md`,
+`docs/games_bantumi_3410.md` and `docs/games_link5_3410.md`.
 
 ## Building
 
@@ -107,6 +120,13 @@ games in the fork's MAME (`golden-si-menus` Space Impact's title and High
 scores, `golden-si-demos`, `golden-bantumi-demos` and `golden-link5-demos`
 the Instructions' demos, the last two with the game's title) and `make check-golden` replays them through the core; `make check-menus` compares
 the menu pages with the phone's in `golden/menus/`.
+Bumper has no recordings: the fork's `tools/dct3_3410_bumper_compare.py`
+plays random games, the title and the demos on the firmware's code in
+Unicorn and on `core/bumper.c` at once and compares the ball, the score,
+the sounds and the picture after every tick. `make check-bumper` then
+checks that the Game Boy's way of drawing the table (the rows of its
+tiles) gives the same pictures, and the fast square root the same
+numbers as the phone's.
 
 ## Firmware policy
 

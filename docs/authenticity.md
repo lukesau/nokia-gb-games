@@ -253,6 +253,28 @@ The map is the fork's `games_bantumi_3410.md`; the code is the 3310's
 | Redraw after every event but a closing one, a demo's first and Menu | measured | the framework is not traced | frames |
 | The search in Game Boy assembly | port, the 3310's | `common/bantumi/search.s` | only against the host |
 
+### Bumper (3410)
+
+The map is the fork's `games_bumper_3410.md`. There are no MAME recordings
+of games: "Unicorn" below is the fork's `dct3_3410_bumper_compare.py`,
+which runs the firmware's routines and the port side by side on random
+games and compares after every tick.
+
+| Feature | Evidence | Where in the firmware | Checked by |
+|---|---|---|---|
+| The tables: objects, outlines, the wall and the ramp, the tables of cosines | data | descriptors at `0x4ace0c`, read by `tools/extract_bumper.py` | Unicorn |
+| The ball's path, what it crosses, bounces, the ramp, the square root | traced | `0x29794c`..`0x299d70` | Unicorn: ball, speed and flags each tick, 16 games of 2,500 ticks on every change and 200 once |
+| Flippers, the plunger, nudges and their tilt, scoring, lanes, holes, extra balls, ball lost | traced | `0x2d5584`..`0x2d6dcc`, tick `0x2d643c`, keys `0x2d5c00` | Unicorn: score, phase, balls, flippers, sounds, vibrator |
+| The table's picture, the status bar, the points shown at a hole | traced + data | `0x3b532c`, `0x2d5584`, `0x2d5724`, renderer `0x360818` | Unicorn: every pixel each tick |
+| Title | traced + data | `0x3d1834`, `0x3d1702` | Unicorn: its eleven steps |
+| Instructions demos | traced + data | `0x38fdec`, `0x38fda4` | Unicorn: the four on both tables |
+| High scores page, a best score a table | traced | `0x3cc502`, `0x3cc658`, `0x3cc430` | by eye against MAME |
+| Game over picture, 3 s | traced | `0x2d5d86` | by eye against MAME |
+| Pause and Continue | traced | save `0x2d6a84` | not against the phone: the port keeps its whole state |
+| Menu, Tables, Instructions pages | measured + data | the framework is not traced | by eye against MAME |
+| The search's boxes, the table drawn as rows of tiles, the fast square root | port | `core/bumper.c`, `core/bumper_draw.c` | `make check-bumper`: same pictures as the plain drawing, same roots as the phone's steps for every number below 2^26; Unicorn |
+| Nudge and other random numbers | traced | the games' generator | Unicorn, with the same numbers fed to both |
+
 ### Link5 (3410)
 
 The map is the fork's `games_link5_3410.md`.

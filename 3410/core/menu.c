@@ -2,6 +2,7 @@
 #include "menu_header.h"
 
 #include "bantumi_play.h"
+#include "bumper_play.h"
 #include "link5_play.h"
 #include "font.h"
 #include "native_tiles.h"
@@ -79,7 +80,17 @@ enum {
     SCREEN_BT_LEVEL,
     SCREEN_BT_HELP,
     SCREEN_BT_DEMO,
-    SCREEN_L5_CHOICE
+    SCREEN_L5_CHOICE,
+    /* Bumper's, driven by bumper_play.h. */
+    SCREEN_BP_TITLE,
+    SCREEN_BP_MENU,
+    SCREEN_BP_PLAY,
+    SCREEN_BP_OVER,
+    SCREEN_BP_SCORES,
+    SCREEN_BP_TABLES,
+    SCREEN_BP_DONE,
+    SCREEN_BP_HELP,
+    SCREEN_BP_DEMO
 };
 
 /* Space Impact's menu. Continue is there only while a game is paused. */
@@ -103,6 +114,18 @@ enum {
 };
 /* Five texts, each followed by its demo. */
 #define BT_HELP_TEXTS 5
+
+/* Bumper's menu. Continue is there only while a game is paused. */
+enum {
+    BP_ITEM_CONTINUE,
+    BP_ITEM_NEW_GAME,
+    BP_ITEM_HIGH_SCORES,
+    BP_ITEM_TABLES,
+    BP_ITEM_INSTRUCTIONS
+};
+/* Five texts; the first four are followed by a demo. */
+#define BP_HELP_TEXTS 5
+#define BP_DEMOS 4
 
 /* The games' settings, in the phone's order. The last is the phone's Club
    Nokia score ID, which has no ID and does nothing here. */
@@ -219,6 +242,10 @@ static struct game_settings bt_settings;
 #define L5_HELP_TEXTS 3
 #define L5_LEVELS 3
 static uint8_t l5_choice;
+/* Bumper's menu and screens; its Instructions page through Space Impact's
+   si_help_ variables too. Its record's option is the table, 0 or 1. */
+static uint8_t bp_item, bp_item_top, bp_table, bp_help, bp_demo_waiting;
+static struct game_settings bp_settings;
 
 /* The phone's LCD; the full-screen variant's own menus; its board. */
 enum {
@@ -501,7 +528,7 @@ static void draw_hint(void)
     font_draw(&font_small_plain, (LCD_FB_WIDTH - font_text_width(&font_small_plain, text_full_screen_hint)) / 2,
               LCD_PHONE_Y + LCD_HEIGHT + 8, text_full_screen_hint, 1);
     font_draw(&font_small_plain, LCD_FB_WIDTH - font_text_width(&font_small_plain, GAME_VERSION) - 2,
-              LCD_FB_HEIGHT - font_small_plain.height - 2, GAME_VERSION, 1);
+              LCD_FB_HEIGHT - font_height(&font_small_plain) - 2, GAME_VERSION, 1);
     lcd_view_phone();
     surround_used = 1;
 #endif
@@ -770,6 +797,10 @@ uint8_t menu_held(uint8_t keys)
 
     if (screen == SCREEN_SI_PLAY)
         return si_play_held(keys);
+    if (screen == SCREEN_BP_PLAY) {
+        bumper_play_buttons(keys);
+        return 0;
+    }
     if (screen != SCREEN_PLAY || held == NO_KEY || (keys & (1 << held)))
         return 0;
     /* The held button came up; another one still down takes over. */
@@ -1289,6 +1320,147 @@ static uint8_t bt_play_key(uint8_t key)
     return bt_done(IS_L5 ? link5_play_key(code) : bantumi_play_key(code));
 }
 
+/* Bumper, driven by bumper_play.h, which has its buttons and its records
+   too. */
+static uint8_t bp_item_count(void)
+{
+    return (uint8_t)(4 + bumper_saved);
+}
+
+static uint8_t bp_item_id(uint8_t index)
+{
+    return bumper_saved ? index : (uint8_t)(index + 1);
+}
+
+static const char *bp_item_name(uint8_t index)
+{
+    switch (bp_item_id(index)) {
+    case BP_ITEM_CONTINUE:
+        return text_continue;
+    case BP_ITEM_NEW_GAME:
+        return text_new_game;
+    case BP_ITEM_HIGH_SCORES:
+        return text_high_scores;
+    case BP_ITEM_TABLES:
+        return text_tables;
+    default:
+        return text_instructions;
+    }
+}
+
+static const char *bp_table_name(uint8_t index)
+{
+    return index ? text_golf_table : text_snake_table;
+}
+
+static const char *bp_help_text(uint8_t which)
+{
+    static const char *const texts[BP_HELP_TEXTS] = {
+        text_help_bumper_1, text_help_bumper_2, text_help_bumper_3, text_help_bumper_4, text_help_bumper_5
+    };
+
+    return texts[which];
+}
+
+static void bp_menu_open(void)
+{
+    screen = SCREEN_BP_MENU;
+    bp_item = bp_item_top = 0;
+    board_drawn = 0;
+}
+
+static void bp_help_open(uint8_t which)
+{
+    screen = SCREEN_BP_HELP;
+    bp_help = which;
+    si_help_pageno = 0;
+    si_help_page = si_help_pages[0] = help_load(bp_help_text(which));
+}
+
+/* After a text and its demo the next text, after the last the first. */
+static void bp_help_next(void)
+{
+    board_drawn = 0;
+    bp_help_open(bp_help < BP_HELP_TEXTS - 1 ? (uint8_t)(bp_help + 1) : 0);
+}
+
+/* More or Down: the next page, or after the last one the text's demo. */
+static void bp_help_forward(void)
+{
+    if (*si_help_next) {
+        if (si_help_pageno < SI_HELP_PAGES - 1)
+            si_help_pages[++si_help_pageno] = si_help_next;
+        si_help_page = si_help_next;
+        return;
+    }
+    if (bp_help >= BP_DEMOS) {
+        bp_help_next();
+        return;
+    }
+    bp_demo_waiting = 1;
+    screen = SCREEN_BP_DEMO;
+    board_drawn = 0;
+    bumper_play_demo(bp_help);
+}
+
+static uint8_t bp_elapse(void)
+{
+    uint8_t done = bumper_play_elapse(MENU_FRAME_US);
+
+    if (done & BUMPER_PLAY_TICKED)
+        bp_demo_waiting = 0;
+    if (done & BUMPER_PLAY_OVER) {
+        bumper_play_record(bp_settings.option);
+        screen = SCREEN_BP_OVER;
+        board_drawn = 0;
+    } else if (done & BUMPER_PLAY_CLOSED) {
+        if (screen == SCREEN_BP_DEMO)
+            bp_help_next();
+        else
+            bp_menu_open();
+    }
+    return done;
+}
+
+static uint8_t bp_play_key(uint8_t key)
+{
+    if (!bumper_play_button(key)) {
+        /* Pause: the game is put away, as on the phone. */
+        bumper_play_pause();
+        bp_menu_open();
+        return 1;
+    }
+    return 0;
+}
+
+static void bp_menu_select(void)
+{
+    switch (bp_item_id(bp_item)) {
+    case BP_ITEM_CONTINUE:
+        screen = SCREEN_BP_PLAY;
+        board_drawn = 0;
+        bumper_play_continue();
+        break;
+    case BP_ITEM_NEW_GAME:
+        screen = SCREEN_BP_PLAY;
+        board_drawn = 0;
+        bumper_play_new(bp_settings.option);
+        break;
+    case BP_ITEM_HIGH_SCORES:
+        screen = SCREEN_BP_SCORES;
+        board_drawn = 0;
+        bumper_play_scores(bp_settings.option);
+        break;
+    case BP_ITEM_TABLES:
+        screen = SCREEN_BP_TABLES;
+        bp_table = bp_settings.option;
+        break;
+    default:
+        bp_help_open(0);
+        break;
+    }
+}
+
 static void bt_menu_select(void)
 {
     switch (bt_item_id(bt_item)) {
@@ -1351,6 +1523,17 @@ static uint8_t handle_key(uint8_t key)
         return si_play_key(key);
     if (screen == SCREEN_BT_PLAY)
         return bt_play_key(key);
+    if (screen == SCREEN_BP_PLAY)
+        return bp_play_key(key);
+    if (screen == SCREEN_BP_DEMO) {
+        /* As in the other games': any key ends a demo, C back to the menu. */
+        bumper_play_stop();
+        if (key == MENU_KEY_BACK)
+            bp_menu_open();
+        else
+            bp_help_next();
+        return 1;
+    }
     if (screen == SCREEN_BT_DEMO) {
         /* As in Space Impact's: any key ends a demo, C back to the menu. */
         bt_play_pause();
@@ -1395,6 +1578,51 @@ static uint8_t handle_key(uint8_t key)
             screen = SCREEN_SELECT;
         else
             bt_menu_open();
+        return 1;
+    case SCREEN_BP_TITLE:
+        /* A key ends the title: C back to the list, any other into the
+           game's menu. */
+        bumper_play_stop();
+        if (key == MENU_KEY_BACK)
+            screen = SCREEN_SELECT;
+        else
+            bp_menu_open();
+        return 1;
+    case SCREEN_BP_SCORES:
+    case SCREEN_BP_OVER:
+        bumper_play_stop();
+        bp_menu_open();
+        return 1;
+    case SCREEN_BP_MENU:
+        if (key == MENU_KEY_DOWN || key == MENU_KEY_UP)
+            list_move(key, bp_item_count(), &bp_item, &bp_item_top);
+        else if (key == MENU_KEY_SELECT)
+            bp_menu_select();
+        else if (key == MENU_KEY_BACK)
+            screen = SCREEN_SELECT;
+        return 1;
+    case SCREEN_BP_TABLES:
+        if (key == MENU_KEY_DOWN || key == MENU_KEY_UP) {
+            short_list_move(key, 2, &bp_table);
+        } else if (key == MENU_KEY_SELECT) {
+            bp_settings.option = bp_table;
+            platform_settings_save(GAME_BUMPER, &bp_settings);
+            screen = SCREEN_BP_DONE;
+            si_done_frames = SI_DONE_FRAMES;
+        } else if (key == MENU_KEY_BACK) {
+            screen = SCREEN_BP_MENU;
+        }
+        return 1;
+    case SCREEN_BP_DONE:
+        screen = SCREEN_BP_MENU;
+        return 1;
+    case SCREEN_BP_HELP:
+        if (key == MENU_KEY_SELECT || key == MENU_KEY_DOWN)
+            bp_help_forward();
+        else if (key == MENU_KEY_UP)
+            si_help_back();
+        else if (key == MENU_KEY_BACK)
+            screen = SCREEN_BP_MENU;
         return 1;
     case SCREEN_BT_MENU:
         if (key == MENU_KEY_DOWN || key == MENU_KEY_UP)
@@ -1539,6 +1767,14 @@ static uint8_t handle_key(uint8_t key)
                 }
                 bt_paused = 0;
                 bt_open(SCREEN_BT_TITLE, BANTUMI_EVENT_TITLE, 0);
+            } else if (game == GAME_BUMPER) {
+                if (!platform_settings_load(GAME_BUMPER, &bp_settings) || bp_settings.option > 1)
+                    bp_settings.option = 0;
+                game_srand(seed_fixed ? 1 : (uint32_t)uptime + 1);
+                bumper_saved = 0;
+                screen = SCREEN_BP_TITLE;
+                board_drawn = 0;
+                bumper_play_title();
             } else if (game == GAME_SNAKE) {
                 paused = 0;
                 screen = SCREEN_TITLE;
@@ -1702,9 +1938,17 @@ uint8_t menu_tick(void)
     case SCREEN_BT_DEMO:
         changed = bt_elapse();
         break;
+    case SCREEN_BP_TITLE:
+    case SCREEN_BP_PLAY:
+    case SCREEN_BP_OVER:
+    case SCREEN_BP_SCORES:
+    case SCREEN_BP_DEMO:
+        changed = bp_elapse();
+        break;
     case SCREEN_SI_DONE:
+    case SCREEN_BP_DONE:
         if (!--si_done_frames) {
-            screen = SCREEN_SI_MENU;
+            screen = screen == SCREEN_BP_DONE ? SCREEN_BP_MENU : SCREEN_SI_MENU;
             changed = 1;
         }
         break;
@@ -1816,8 +2060,19 @@ static void draw_phone(void)
         draw_level(IS_L5 ? L5_LEVELS : BANTUMI_LEVELS, bt_level);
         break;
     case SCREEN_BT_HELP:
+    case SCREEN_BP_HELP:
         si_help_next = draw_wrapped(&font_small_bold, 0, LIST_Y, HELP_LINE_HEIGHT, SI_HELP_LINES, LCD_WIDTH, si_help_page);
         draw_softkeys(text_more, text_back);
+        break;
+    case SCREEN_BP_MENU:
+        draw_list(text_bumper, bp_item_count(), bp_item, bp_item_top, bp_item_name, text_select);
+        break;
+    case SCREEN_BP_TABLES:
+        draw_list(text_tables, 2, bp_table, 0, bp_table_name, text_select);
+        break;
+    case SCREEN_BP_DONE:
+        /* The phone's tick beside it is not drawn yet. */
+        font_draw(&font_large_bold, 0, 3, text_done, 1);
         break;
 
     case SCREEN_HELP:
@@ -2025,7 +2280,17 @@ static void draw_native(void)
         native_note(text_level, "%N", (uint16_t)(bt_level + 1));
         native_hint(text_hint_select);
         break;
+    case SCREEN_BP_MENU:
+        native_list(text_bumper, bp_item_count(), bp_item, bp_item_name);
+        break;
+    case SCREEN_BP_TABLES:
+        native_list(text_tables, 2, bp_table, bp_table_name);
+        break;
+    case SCREEN_BP_DONE:
+        native_note(text_tables, text_done, 0);
+        break;
     case SCREEN_BT_HELP:
+    case SCREEN_BP_HELP:
         native_title(text_instructions);
         si_help_next = draw_wrapped(&NATIVE_BODY_FONT, NATIVE_MARGIN, NATIVE_LIST_Y, NATIVE_ROW_HEIGHT,
                                     (uint8_t)((NATIVE_HINT_Y - 3 - NATIVE_LIST_Y) / NATIVE_ROW_HEIGHT),
@@ -2053,13 +2318,16 @@ void menu_draw(void)
     uint8_t picture = screen == SCREEN_PLAY || screen == SCREEN_TITLE || screen == SCREEN_GAME_OVER
                       || screen == SCREEN_HIGH_SCORES || screen == SCREEN_SI_TITLE || screen == SCREEN_SI_PLAY
                       || screen == SCREEN_SI_SCORES || screen == SCREEN_SI_DEMO || screen == SCREEN_BT_TITLE
-                      || screen == SCREEN_BT_PLAY || screen == SCREEN_BT_DEMO;
+                      || screen == SCREEN_BT_PLAY || screen == SCREEN_BT_DEMO || screen == SCREEN_BP_TITLE
+                      || screen == SCREEN_BP_PLAY || screen == SCREEN_BP_OVER || screen == SCREEN_BP_SCORES
+                      || screen == SCREEN_BP_DEMO;
     uint8_t mode = full_screen && screen != SCREEN_MAIN && !picture ? VIEW_NATIVE : VIEW_PHONE;
 #ifdef NATIVE_PLATFORM_TILES
     uint16_t was_tiled = tiled_id;
 #endif
 
-    if ((screen == SCREEN_SI_DEMO && si_demo_waiting) || (screen == SCREEN_BT_DEMO && bt_demo_waiting))
+    if ((screen == SCREEN_SI_DEMO && si_demo_waiting) || (screen == SCREEN_BT_DEMO && bt_demo_waiting)
+        || (screen == SCREEN_BP_DEMO && bp_demo_waiting))
         return;
 #ifdef NATIVE_PLATFORM_TILES
     tiled_id = NATIVE_NONE;
@@ -2131,6 +2399,21 @@ void menu_draw(void)
         else
             bantumi_render(!board_drawn);
         sprite_present(!board_drawn);
+        board_drawn = 1;
+        return;
+    }
+    if (screen == SCREEN_BP_TITLE || screen == SCREEN_BP_PLAY || screen == SCREEN_BP_OVER
+        || screen == SCREEN_BP_SCORES || screen == SCREEN_BP_DEMO) {
+#ifdef BUMPER_ROWS
+        /* The game and the demos come as the rows of the platform's tiles. */
+        if (bumper_play_render())
+            si_rows_present(!board_drawn);
+        else
+            sprite_present(!board_drawn);
+#else
+        bumper_play_render();
+        sprite_present(!board_drawn);
+#endif
         board_drawn = 1;
         return;
     }

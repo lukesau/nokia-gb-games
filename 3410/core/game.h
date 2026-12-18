@@ -74,10 +74,15 @@ struct game_context {
 
 /* The slots of the settings: one per game, GAME_SNAKE and so on, then one
    per Snake II maze for its top score, which the 3410 keeps per maze, then
-   the same for the full-screen variant's board. */
+   the same for the full-screen variant's board; then Bumper's best score
+   per table and its last game's. Bumper's scores have six digits: the
+   record's level holds bits 16 to 19, and the last game's option its
+   table plus one. */
 #define GAME_SLOT_SNAKE_MAZE(maze) (GAME_COUNT + (maze))
 #define GAME_SLOT_SNAKE_FULL_MAZE(maze) (GAME_COUNT + 6 + (maze))
-#define GAME_SLOT_COUNT (GAME_COUNT + 12)
+#define GAME_SLOT_BUMPER_BEST(table) (GAME_COUNT + 12 + (table))
+#define GAME_SLOT_BUMPER_LAST (GAME_COUNT + 14)
+#define GAME_SLOT_COUNT (GAME_COUNT + 15)
 
 /* Load reports whether anything had been saved, and gives zeros if not. */
 uint8_t platform_settings_load(uint8_t game, struct game_settings *out);

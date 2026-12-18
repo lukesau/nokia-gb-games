@@ -37,5 +37,7 @@ void scores_draw(void);
    medal each side at the top when `medals`, drawn into sprite_screen
    (0x3b268a, which Space Impact's page uses too). */
 void draw_score_box(uint16_t value, uint8_t y, uint8_t medals);
+/* The same with another count of digits: Bumper's six. */
+void draw_score_box_of(uint32_t value, uint8_t digits, uint8_t y, uint8_t medals);
 
 #endif

@@ -34,6 +34,7 @@ GB_CFLAGS = -msm83 --opt-code-speed $(GB_FB) -DSNAKE2_STATE_AT=0xa100 -DSNAKE2_S
 	-DSI_BANKED -DSI_PLATFORM_ROWS -DSI_ROWS_FAR=9 -DSI_ROWS_AT=0xb300 -DSI_ROWS_END=0xc000 -DSI_ROWS_BLOCK=gb_block_rows -DSI_ROWS_PUT=gb_rows_put -DSI_ROWS_FILL=gb_fill -DSI_ROWS_MADE=gb_rows_made -DSI_ROWS_TERRAIN -DSI_PLATFORM_FIND_HIT -DSI_PICS_AT=0xa100 -DSI_STATE_AT=0xa900 -DSI_STATE_END=0xb300 -DLCD_PLATFORM_COLUMNS -DSPRITE_PLATFORM_BAND -DSPRITE_PLATFORM_PRESENT -DNATIVE_PLATFORM_TILES -DNATIVE_PLATFORM_PALETTE \
 	-DMENU_TEXT_FAR -DBANTUMI_BANKED -DBANTUMI_PLATFORM_SEARCH -DBANTUMI_STATE_AT=0xa900 -DBANTUMI_STATE_END=0xab00 -DBANTUMI_SAVED_AT=0xab00 -DBANTUMI_SAVED_END=0xac00 \
 	-DLINK5_BANKED -DLINK5_AI_AT=0xa100 -DLINK5_AI_END=0xb400 -DLINK5_STATE_AT=0xb400 -DLINK5_STATE_END=0xb600 \
+	-DBUMPER_BANKED -DBUMPER_ROWS -DBUMPER_STATE_AT=0xa100 -DBUMPER_STATE_SIZE=0x280 -DBUMPER_BOXES_AT=0xa600 -DBUMPER_FIELD_AT=0xa900 -DBUMPER_STATE_END=0xb300 \
 	-Icore -I$(COMMON)/core -I$(COMMON)/bantumi -Iplatform/gb -I$(COMMON)/platform/gb -I$(ASSETS)
 # The SameBoy clone scripts/setup-sameboy.sh makes: its boot ROM, and its
 # core as a library (`make -C $(SAMEBOY) lib`) for tools/gb_run.
@@ -61,7 +62,7 @@ BUILD := build
 COMMON := ../common
 ASSETS := $(BUILD)/assets
 ASSET_SRC := $(ASSETS)/game_assets.c $(ASSETS)/snake2_data.c $(ASSETS)/game_tables.c $(ASSETS)/si_data.c \
-	$(ASSETS)/si_rows_a.c $(ASSETS)/si_rows_b.c $(ASSETS)/si_rows_index.c $(ASSETS)/bantumi_data.c $(ASSETS)/link5_data.c $(ASSETS)/game_apart.c
+	$(ASSETS)/si_rows_a.c $(ASSETS)/si_rows_b.c $(ASSETS)/si_rows_index.c $(ASSETS)/bantumi_data.c $(ASSETS)/link5_data.c $(ASSETS)/bumper_data.c $(ASSETS)/bumper_pics.c $(ASSETS)/game_apart.c
 CORE_SRC := $(wildcard core/*.c) $(wildcard $(COMMON)/core/*.c) $(COMMON)/bantumi/bantumi.c
 CORE_HDR := $(wildcard core/*.h) $(wildcard $(COMMON)/core/*.h) $(wildcard $(COMMON)/bantumi/*.h)
 INCLUDES := -Icore -I$(COMMON)/core -I$(COMMON)/bantumi -Iplatform/host -I$(COMMON)/platform/host -I$(ASSETS)
@@ -71,12 +72,12 @@ GB_TEST_ROM := $(BUILD)/nokia3410-keys.gb
 # The banks of the Game Boy ROM (see platform/gb/far.h).
 GB_BANK0 := platform/gb/main.c platform/gb/far.c platform/gb/screen.c $(COMMON)/core/lcd.c core/sprite.c core/games.c core/rand.c core/sound.c $(ASSETS)/game_tables.c \
 	platform/gb/save.c $(ASSETS)/si_rows_index.c $(COMMON)/core/font.c
-# The menus; font.c, in the first bank, reads the fonts here, which are mapped
-# whenever the menus draw.
+# The menus and their words; font.c, in the first bank, reads the fonts in
+# bank 3 (FONT_BANK), mapping it for each letter.
 GB_BANK1 := core/menu.c $(ASSETS)/game_assets.c
 GB_BANK2 := core/snake2.c core/title.c $(ASSETS)/snake2_data.c
-# With them the Instructions' texts, which the menus copy out when they show
-# one, and the menu pages' header with its font, which far.c reaches.
+# With them the fonts, the Instructions' texts, which the menus copy out
+# when they show one, and the menu pages' header, which far.c reaches.
 GB_BANK3 := $(COMMON)/platform/gb/native_tiles.c $(ASSETS)/native_data.c $(ASSETS)/game_apart.c core/menu_header.c
 GB_BANK4 := $(ASSETS)/native_data.c
 # Space Impact: each bank its data first, then a part of the game.
@@ -93,6 +94,14 @@ GB_BANTUMI_BANK := 12
 GB_BANK12 := $(COMMON)/bantumi/bantumi.c core/bantumi_play.c $(ASSETS)/bantumi_data.c
 # Link5: the game, its computer player, what drives it and its data.
 GB_BANK13 := core/link5.c core/link5_ai.c core/link5_play.c $(ASSETS)/link5_data.c
+# Bumper: the game in four banks (core/bumper.c's parts), each after the
+# same copy of the table's geometry, as Space Impact's banks have its
+# data, the last with what drives the game; then its drawing and its
+# pictures, which need none of the geometry.
+GB_BUMPER_BANKS := 14 15 16 17
+GB_BUMPER_BANK := 18
+GB_BANK18 := core/bumper_draw.c $(ASSETS)/bumper_pics.c
+BUMPER_MIRRORED := b_shapes b_flip b_cos b_acos b_wall b_ramp b_path b_objs2 b_need2 b_objs3 b_need3
 # The pictures as the Game Boy draws them (core/si_rows.h): what draws
 # them in the first bank, their rows in two of their own.
 GB_ROWS_BANK := 9
@@ -101,7 +110,9 @@ GB_RELS := $(call gb_rels,0,$(filter-out platform/gb/main.c,$(GB_BANK0))) $(call
 	$(call gb_rels,2,$(GB_BANK2)) $(call gb_rels,3,$(GB_BANK3)) $(call gb_rels,4,$(GB_BANK4)) \
 	$(BUILD)/gb/$(GB_ROWS_BANK)/si_rows_a.rel $(BUILD)/gb/$(GB_ROWS_BANK)/si_rows_b.rel $(BUILD)/gb/4/si_rows.rel \
 	$(foreach n,$(GB_SI_BANKS),$(BUILD)/gb/$(n)/si_data.rel $(call gb_rels,$(n),$(GB_BANK$(n)))) \
-	$(call gb_rels,12,$(GB_BANK12)) $(BUILD)/gb/12/bantumi_pic.rel $(call gb_rels,13,$(GB_BANK13))
+	$(call gb_rels,12,$(GB_BANK12)) $(BUILD)/gb/12/bantumi_pic.rel $(call gb_rels,13,$(GB_BANK13)) \
+	$(foreach n,$(GB_BUMPER_BANKS),$(BUILD)/gb/$(n)/bumper_data.rel $(BUILD)/gb/$(n)/bumper.rel) $(BUILD)/gb/17/bumper_play.rel \
+	$(call gb_rels,18,$(GB_BANK18))
 
 GBA_ROM := $(BUILD)/nokia3410.gba
 GBA_TEST_ROM := $(BUILD)/nokia3410-keys.gba
@@ -116,7 +127,7 @@ KEYS ?= sssss
 # The game without the menus, for tools that drive it directly.
 GAME_SRC := $(filter-out core/menu.c core/menu_header.c $(COMMON)/core/font.c,$(CORE_SRC))
 
-.PHONY: help dump install-roms assets test frames golden-snake golden-si golden-si-menus golden-si-demos golden-bantumi golden-bantumi-demos golden-link5 golden-link5-demos check-golden check-menus gb check-gb bench-gb bench-report shot-gb run-gb gba check-gba shot-gba run-gba cards clean
+.PHONY: help dump install-roms assets test frames golden-snake golden-si golden-si-menus golden-si-demos golden-bantumi golden-bantumi-demos golden-link5 golden-link5-demos check-golden check-menus check-bumper gb check-gb bench-gb bench-report shot-gb run-gb gba check-gba shot-gba run-gba cards clean
 
 help:
 	@echo "make dump      rebuild $(DUMP) from the Wintesla files in FLASH_FILES=$(FLASH_FILES)"
@@ -160,11 +171,11 @@ install-roms:
 
 assets: $(ASSET_SRC)
 
-$(ASSETS)/game_assets.c: tools/extract_assets.py tools/extract_si.py tools/extract_bantumi.py tools/extract_link5.py
+$(ASSETS)/game_assets.c: tools/extract_assets.py tools/extract_si.py tools/extract_bantumi.py tools/extract_link5.py tools/extract_bumper.py
 	$(PYTHON) tools/extract_assets.py "$(DUMP)" $(ASSETS)
 
 $(ASSETS)/snake2_data.c $(ASSETS)/game_tables.c $(ASSETS)/si_data.c $(ASSETS)/si_rows_a.c $(ASSETS)/si_rows_b.c \
-	$(ASSETS)/si_rows_index.c $(ASSETS)/bantumi_data.c $(ASSETS)/link5_data.c $(ASSETS)/game_apart.c: $(ASSETS)/game_assets.c
+	$(ASSETS)/si_rows_index.c $(ASSETS)/bantumi_data.c $(ASSETS)/link5_data.c $(ASSETS)/bumper_data.c $(ASSETS)/bumper_pics.c $(ASSETS)/game_apart.c: $(ASSETS)/game_assets.c
 
 $(BUILD)/test_core: tests/test_core.c $(COMMON)/core/lcd.c core/rand.c core/sprite.c $(CORE_HDR)
 	@mkdir -p $(BUILD)
@@ -172,6 +183,22 @@ $(BUILD)/test_core: tests/test_core.c $(COMMON)/core/lcd.c core/rand.c core/spri
 
 test: $(BUILD)/test_core
 	$(BUILD)/test_core
+
+# Bumper's table drawn both ways, the phone's bands and the rows of the
+# Game Boy's tiles (core/bumper_draw.c), over two scripted games and the
+# Instructions' demos: every picture must be the same.
+BUMPER_FRAMES_SRC := platform/host/bumper_frames_main.c core/bumper.c core/bumper_draw.c core/rand.c core/sprite.c \
+	$(COMMON)/core/lcd.c $(ASSETS)/bumper_data.c $(ASSETS)/bumper_pics.c
+$(BUILD)/bumper_frames: $(BUMPER_FRAMES_SRC) $(CORE_HDR) $(ASSET_SRC)
+	$(CC) $(CFLAGS) -DBUMPER_CHECK $(INCLUDES) -o $@ $(BUMPER_FRAMES_SRC)
+$(BUILD)/bumper_frames_rows: $(BUMPER_FRAMES_SRC) $(CORE_HDR) $(ASSET_SRC)
+	$(CC) $(CFLAGS) -DBUMPER_CHECK -DBUMPER_ROWS $(INCLUDES) -o $@ $(BUMPER_FRAMES_SRC)
+
+check-bumper: $(BUILD)/bumper_frames $(BUILD)/bumper_frames_rows
+	$(BUILD)/bumper_frames $(BUILD)/bumper_frames.bin
+	$(BUILD)/bumper_frames_rows $(BUILD)/bumper_frames_rows.bin
+	@cmp $(BUILD)/bumper_frames.bin $(BUILD)/bumper_frames_rows.bin
+	@echo "Bumper: the tiles' rows show what the phone's bands do"
 
 $(BUILD)/frame: platform/host/frame_main.c $(COMMON)/platform/host/pgm.c $(COMMON)/tools/native_gen.c $(CORE_SRC) $(CORE_HDR) $(ASSET_SRC)
 	$(CC) $(CFLAGS) $(INCLUDES) -o $@ platform/host/frame_main.c $(COMMON)/platform/host/pgm.c $(COMMON)/tools/native_gen.c $(CORE_SRC) $(ASSET_SRC)
@@ -407,6 +434,7 @@ vpath %.c core $(COMMON)/core $(COMMON)/bantumi platform/gb $(COMMON)/platform/g
 
 # games.c reaches the game in bank 2 through far.c, and menu.c the title
 # and the game-over picture.
+$(BUILD)/gb/0/font.rel: GB_EXTRA := -DFONT_BANK=3
 $(BUILD)/gb/0/games.rel: GB_EXTRA := -Dsnake2_handler=far_snake2_handler -Dsnake2_redraw=far_snake2_redraw
 $(BUILD)/gb/1/menu.rel: GB_EXTRA := -Dtitle_start=far_title_start -Dtitle_elapse=far_title_elapse -Dtitle_draw=far_title_draw \
 	-Dover_start=far_over_start -Dover_elapse=far_over_elapse -Dover_draw=far_over_draw \
@@ -491,6 +519,34 @@ $(BUILD)/gb/13/%.rel: %.c $(CORE_HDR) $(ASSET_SRC)
 	@mkdir -p $(@D)
 	$(SDCC) $(GB_CFLAGS) --codeseg CODE_13 -bo 13 -c $< -o $@
 
+# Bumper's High scores page and game-over picture draw their score boxes
+# with Snake II's, through far.c.
+$(BUILD)/gb/18/%.rel: %.c $(CORE_HDR) $(ASSET_SRC)
+	@mkdir -p $(@D)
+	$(SDCC) $(GB_CFLAGS) -Ddraw_score_box_of=far_draw_score_box_of --codeseg CODE_18 -bo 18 -c $< -o $@
+
+# The game's banks: the first's copy of the geometry is the one the code
+# names; the others' are the same bytes under other names, which
+# tools/gb_mirror_check.py checks land at the same addresses.
+define gb_bumper_bank
+$(BUILD)/gb/$(1)/bumper.rel: core/bumper.c $(CORE_HDR) $(ASSET_SRC)
+	@mkdir -p $$(@D)
+	$(SDCC) $(GB_CFLAGS) -DBUMPER_PART=$(2) --codeseg CODE_$(1) -bo $(1) -c $$< -o $$@
+
+$(BUILD)/gb/$(1)/bumper_data.rel: $(ASSETS)/bumper_data.c $(CORE_HDR) $(ASSET_SRC)
+	@mkdir -p $$(@D)
+	$(SDCC) $(GB_CFLAGS) $$(GB_BUMPER_NAMES) --codeseg CODE_$(1) -bo $(1) -c $$< -o $$@
+endef
+$(BUILD)/gb/17/bumper_play.rel: core/bumper_play.c $(CORE_HDR) $(ASSET_SRC)
+	@mkdir -p $(@D)
+	$(SDCC) $(GB_CFLAGS) --codeseg CODE_17 -bo 17 -c $< -o $@
+
+$(eval $(call gb_bumper_bank,14,1))
+$(eval $(call gb_bumper_bank,15,2))
+$(eval $(call gb_bumper_bank,16,3))
+$(eval $(call gb_bumper_bank,17,4))
+$(foreach n,15 16 17,$(eval $(BUILD)/gb/$(n)/bumper_data.rel: GB_BUMPER_NAMES = $(foreach name,$(BUMPER_MIRRORED),-D$(name)=$(name)_m$(n))))
+
 # Bantumi's search, in its bank.
 $(BUILD)/gb/search.rel: $(COMMON)/bantumi/search.s
 	@mkdir -p $(BUILD)/gb
@@ -505,16 +561,16 @@ $(BUILD)/gb/%.rel: $(COMMON)/platform/gb/%.s
 	@mkdir -p $(BUILD)/gb
 	$(SDAS) -o $@ $<
 
-# MBC5 with its rumble pin and battery-backed RAM, sixteen ROM banks (14
+# MBC5 with its rumble pin and battery-backed RAM, thirty-two ROM banks (19
 # used) and 8 KiB of RAM. The linker does not mind the first bank running
 # over into the second, so its end is checked here.
 $(BUILD)/nokia3410%gb: $(BUILD)/gb/crt0.rel $(BUILD)/gb/search.rel $(BUILD)/gb/blocks.rel $(BUILD)/gb/native_put.rel $(BUILD)/gb/band.rel $(BUILD)/gb/bcall.rel $(BUILD)/gb/si_fast.rel $(BUILD)/gb/0/main%rel $(GB_RELS)
 	$(SDCC) -msm83 --no-std-crt0 -Wl-b_CODE_1=0x14000 -Wl-b_CODE_2=0x24000 -Wl-b_CODE_3=0x34000 -Wl-b_CODE_4=0x44000 \
-		$(foreach n,$(GB_SI_BANKS),-Wl-b_CODE_$(n)=0x$(shell printf %X $(n))4000) -Wl-b_CODE_9=0x94000 -Wl-b_CODE_10=0xA4000 -Wl-b_CODE_12=0xC4000 -Wl-b_CODE_13=0xD4000 \
+		$(foreach n,$(GB_SI_BANKS),-Wl-b_CODE_$(n)=0x$(shell printf %X $(n))4000) -Wl-b_CODE_9=0x94000 -Wl-b_CODE_10=0xA4000 -Wl-b_CODE_12=0xC4000 -Wl-b_CODE_13=0xD4000 $(foreach n,$(GB_BUMPER_BANKS) $(GB_BUMPER_BANK),-Wl-b_CODE_$(n)=0x$(shell printf %X $(n))4000) \
 		-o $(BUILD)/gb/$(basename $(notdir $@)).ihx $^
 	@$(PYTHON) $(COMMON)/tools/gb_bank_check.py $(BUILD)/gb/$(basename $(notdir $@)).map
 	@$(PYTHON) tools/gb_mirror_check.py $(BUILD)/gb/$(basename $(notdir $@)).map
-	$(MAKEBIN) -Z -yn NOKIA3410 -yc -yt 0x1e -yo 16 -ya 1 $(BUILD)/gb/$(basename $(notdir $@)).ihx $@
+	$(MAKEBIN) -Z -yn NOKIA3410 -yc -yt 0x1e -yo 32 -ya 1 $(BUILD)/gb/$(basename $(notdir $@)).ihx $@
 
 # A benchmark ROM: a recorded game (BENCH, one of golden/si-*) played as
 # fast as the Game Boy goes, drawing whenever the game asks, its events in
