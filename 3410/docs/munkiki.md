@@ -100,7 +100,12 @@ phone itself draws fewer frames than that, being slower.
   list style; the phone's Form pages for them were not captured.
 - The warp's texture is drawn once over its square; the JAR's texture
   coordinates run 0 to 4, which may tile it.
-- The Game Boy keeps the phone's pace by drawing fewer pictures of the
+- The game is left out of the Game Boy's ROM: there it shows a few
+  pictures of the 3D view a second, even at a Game Boy Color's double
+  speed, and a key waits a second or two for its move. `make gb
+  GB_MUNKIKI=1` (after a `make clean`) builds it in, in banks 19 to 24,
+  for work on that. Built so, the Game Boy keeps the phone's pace by
+  drawing fewer pictures of the
   3D view when a tick's picture takes longer than a tick: a picture of
   the first level's start takes it about twenty frames, so it shows some
   three a second there and fewer where more blocks are in view, while

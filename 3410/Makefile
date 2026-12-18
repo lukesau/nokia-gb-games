@@ -35,7 +35,7 @@ GB_CFLAGS = -msm83 --opt-code-speed $(GB_FB) -DSNAKE2_STATE_AT=0xa100 -DSNAKE2_S
 	-DMENU_TEXT_FAR -DBANTUMI_BANKED -DBANTUMI_PLATFORM_SEARCH -DBANTUMI_STATE_AT=0xa900 -DBANTUMI_STATE_END=0xab00 -DBANTUMI_SAVED_AT=0xab00 -DBANTUMI_SAVED_END=0xac00 -DSPRITES_AT=0xac00 -DSPRITES_END=0xb300 \
 	-DLINK5_BANKED -DLINK5_AI_AT=0xa100 -DLINK5_AI_END=0xb400 -DLINK5_STATE_AT=0xb400 -DLINK5_STATE_END=0xb600 \
 	-DBUMPER_BANKED -DBUMPER_ROWS -DBUMPER_STATE_AT=0xa100 -DBUMPER_STATE_SIZE=0x280 -DBUMPER_BOXES_AT=0xa600 -DBUMPER_FIELD_AT=0xa900 -DBUMPER_RECS_AT=0xb100 -DBUMPER_STATE_END=0xb300 \
-	-DMUNKIKI_BANKED -DMK_STATE_AT=0xa100 -DMK_FRAME_SHARED -DMUNKIKI_SOUND_BANK=$(GB_MUNKIKI_BANK) \
+	$(GB_MUNKIKI_FLAGS) \
 	-Icore -I$(COMMON)/core -I$(COMMON)/bantumi -Iplatform/gb -I$(COMMON)/platform/gb -I$(ASSETS)
 # Work RAM the link must leave for the stack: Munkiki's Castles' 3D view
 # goes some 310 bytes deep (tools/gb_run's spmin).
@@ -115,8 +115,17 @@ BUMPER_MIRRORED := b_shapes b_flip b_cos b_acos b_wall b_ramp b_path b_objs2 b_n
 # rasterizer with the geometry and textures; Munkiki's frames with what
 # draws them; the game's flow with the sounds; its pages with the text
 # and the pages' pictures; the scene with the effects' pictures.
+# It is left out of the Game Boy's ROM, where it is too slow to play (some
+# three pictures a second): GB_MUNKIKI=1 builds it in, after a make clean.
+GB_MUNKIKI ?= 0
+ifeq ($(GB_MUNKIKI),1)
 GB_MUNKIKI_BANKS := 19 20 21 22 23 24
 GB_MUNKIKI_BANK := 22
+GB_MUNKIKI_FLAGS = -DMUNKIKI_BANKED -DMK_STATE_AT=0xa100 -DMK_FRAME_SHARED -DMUNKIKI_SOUND_BANK=$(GB_MUNKIKI_BANK)
+else
+GB_MUNKIKI_BANKS :=
+GB_MUNKIKI_FLAGS = -DNO_MUNKIKI
+endif
 GB_BANK19 := core/munkiki.c $(ASSETS)/munkiki_data.c
 GB_BANK20 := core/munkiki_3d.c $(ASSETS)/munkiki_gfx.c
 GB_BANK21 := core/munkiki_sprite.c $(ASSETS)/munkiki_sheet.c
@@ -701,7 +710,7 @@ $(BUILD)/gb_run: tools/gb_run.c
 
 # The host's frame tool with the Game Boy's framebuffer.
 $(BUILD)/frame_gb: platform/host/frame_main.c $(COMMON)/platform/host/pgm.c $(COMMON)/tools/native_gen.c $(CORE_SRC) $(CORE_HDR) $(ASSET_SRC)
-	$(CC) $(CFLAGS) $(GB_FB) $(INCLUDES) -o $@ platform/host/frame_main.c $(COMMON)/platform/host/pgm.c $(COMMON)/tools/native_gen.c $(CORE_SRC) $(ASSET_SRC)
+	$(CC) $(CFLAGS) $(GB_FB) $(if $(GB_MUNKIKI_BANKS),,-DNO_MUNKIKI) $(INCLUDES) -o $@ platform/host/frame_main.c $(COMMON)/platform/host/pgm.c $(COMMON)/tools/native_gen.c $(CORE_SRC) $(ASSET_SRC)
 
 # The ROM presses KEYS at power-on; its screen at each of GB_FRAMES must be
 # one of the host's frames for those keys, to the pixel. With the default

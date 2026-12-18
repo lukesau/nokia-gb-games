@@ -250,7 +250,9 @@ static const char *si_help_pages[SI_HELP_PAGES]; /* where the text's pages start
 static uint8_t si_help_pageno;
 static uint8_t si_demo_waiting; /* a demo started, its first tick not yet come: the page stays up */
 static uint8_t si_play_held(uint8_t keys);
+#ifndef NO_MUNKIKI
 static uint8_t mk_held(uint8_t keys);
+#endif
 static uint16_t si_top, si_last;
 /* The "Done" note after a set of chapters is chosen: the phone's shows for
    about 1.5 s, by MAME's clock. */
@@ -278,9 +280,16 @@ static uint8_t bp_item, bp_item_top, bp_table, bp_help, bp_demo_waiting;
 static struct game_settings bp_settings;
 /* Munkiki's Castles: the buttons down in it, MENU_KEY_ bits. On the
    phone it is under Games, More games, as "Munkiki"; the port lists it
-   after the five native games, as a game got for the phone. */
+   after the five native games, as a game got for the phone. A build with
+   NO_MUNKIKI leaves it out of the list (the Game Boy's, where it is too
+   slow to play). */
+#ifdef NO_MUNKIKI
+#define MK_LISTED 0
+#else
+#define MK_LISTED 1
 static uint8_t mk_buttons;
 static const char text_munkiki[] = "Munkiki";
+#endif
 
 /* The phone's LCD; the full-screen variant's own menus; its board. */
 enum {
@@ -711,7 +720,11 @@ static const char *item_name_at(uint8_t index)
 
 static const char *select_name(uint8_t index)
 {
-    return index < GAME_COUNT ? game_name(index) : index == GAME_COUNT ? text_munkiki : text_about;
+#ifndef NO_MUNKIKI
+    if (index == GAME_COUNT)
+        return text_munkiki;
+#endif
+    return index < GAME_COUNT ? game_name(index) : text_about;
 }
 
 static void native_settings(void)
@@ -838,8 +851,10 @@ uint8_t menu_held(uint8_t keys)
         bumper_play_buttons(keys);
         return 0;
     }
+#ifndef NO_MUNKIKI
     if (screen == SCREEN_MK)
         return mk_held(keys);
+#endif
     if (screen != SCREEN_PLAY || held == NO_KEY || (keys & (1 << held)))
         return 0;
     /* The held button came up; another one still down takes over. */
@@ -1546,9 +1561,10 @@ static void bt_help_forward(void)
 
 static uint8_t select_count(void)
 {
-    return full_screen ? GAME_COUNT + 2 : GAME_COUNT + 1;
+    return full_screen ? GAME_COUNT + MK_LISTED + 1 : GAME_COUNT + MK_LISTED;
 }
 
+#ifndef NO_MUNKIKI
 /* Munkiki's Castles' record: two of the settings' slots (game.h). */
 static void mk_record_load(void)
 {
@@ -1608,6 +1624,7 @@ static uint8_t mk_held(uint8_t keys)
     mk_buttons &= keys;
     return changed;
 }
+#endif
 
 static uint8_t handle_key(uint8_t key)
 {
@@ -1633,10 +1650,12 @@ static uint8_t handle_key(uint8_t key)
             bp_help_next();
         return 1;
     }
+#ifndef NO_MUNKIKI
     if (screen == SCREEN_MK) {
         mk_buttons |= (uint8_t)(1 << key);
         return mk_done(munkiki_button(key, 1));
     }
+#endif
     if (screen == SCREEN_BT_DEMO) {
         /* As in Space Impact's: any key ends a demo, C back to the menu. */
         bt_play_pause();
@@ -1883,13 +1902,15 @@ static uint8_t handle_key(uint8_t key)
                 screen = SCREEN_TITLE;
                 board_drawn = 0;
                 title_start();
+#ifndef NO_MUNKIKI
             } else if (game == GAME_COUNT) {
                 mk_record_load();
                 mk_buttons = 0;
                 screen = SCREEN_MK;
                 board_drawn = 0;
                 munkiki_open();
-            } else if (game == GAME_COUNT + 1) {
+#endif
+            } else if (game == GAME_COUNT + MK_LISTED) {
                 screen = SCREEN_ABOUT;
             }
         } else if (key == MENU_KEY_BACK) {
@@ -2066,9 +2087,11 @@ uint8_t menu_tick(void)
     case SCREEN_BP_DEMO:
         changed = bp_elapse();
         break;
+#ifndef NO_MUNKIKI
     case SCREEN_MK:
         changed = mk_done(munkiki_elapse(MENU_FRAME_US));
         break;
+#endif
     case SCREEN_SI_DONE:
     case SCREEN_BP_DONE:
         if (!--si_done_frames) {
@@ -2367,7 +2390,7 @@ static void draw_native(void)
         native_list(text_games, GAMES_COUNT, games_item, games_name);
         break;
     case SCREEN_SELECT:
-        native_list(text_select_game, (uint8_t)(GAME_COUNT + 2), game, select_name);
+        native_list(text_select_game, (uint8_t)(GAME_COUNT + MK_LISTED + 1), game, select_name);
         break;
     case SCREEN_ABOUT:
         native_note(text_about, text_about_body, 0);
@@ -2498,12 +2521,14 @@ void menu_draw(void)
         board_drawn = 1;
         return;
     }
+#ifndef NO_MUNKIKI
     if (screen == SCREEN_MK) {
         /* The game puts its own picture in the LCD view. */
         munkiki_draw();
         board_drawn = 1;
         return;
     }
+#endif
 #ifdef SI_PLATFORM_ROWS
     /* A platform that shows the game from si_rows' tiles. */
     if (screen == SCREEN_SI_PLAY || screen == SCREEN_SI_DEMO) {

@@ -84,11 +84,13 @@ What is there so far:
   where everything falls but not pixel for pixel; its menu, High scores,
   Instructions and Options in the style the phone draws them. On the
   phone it is under Games, More games; the port lists it sixth in Select
-  game, as a game got for the phone. See [docs/munkiki.md](docs/munkiki.md);
+  game, as a game got for the phone. It is in the GBA ROM only: the Game
+  Boy is too slow for its 3D view (`make gb GB_MUNKIKI=1`, after a `make
+  clean`, builds it in). See [docs/munkiki.md](docs/munkiki.md);
 
 Not yet: the Chapters note's tick and the lists' sliding highlight. Opening another game drops a
-paused game of Bumper, Space Impact or Munkiki's Castles on the Game Boy:
-they share its cartridge RAM.
+paused game of Bumper or Space Impact on the Game Boy: they share its
+cartridge RAM.
 
 The game is shown at the phone's size, in the middle of the Game Boy's
 screen. Start on the first screen picks the full-screen variant, whose
@@ -104,7 +106,7 @@ full-screen variant's menus at the GBA's size, its Snake II board 29 by 17
 cells shown at 2x over the whole screen. The keys are the same; the
 vibrator drives a rumble cartridge's motor.
 
-| | Menus | Snake II | Space Impact | Bumper | Bantumi | Link5 | Munkiki's Castles |
+| | Menus | Snake II | Space Impact | Bumper | Bantumi | Link5 | Munkiki's Castles (GBA) |
 |---|---|---|---|---|---|---|---|
 | D-pad | up and down | steer (2, 4, 6, 8) | fly (8, 0, *, #) | left: left flipper (1); up: both (2); down: plunger (5); right: nudge right (6) | left and right move the hand (4, 6), up passes the first move (#) | move the cursor (2, 4, 6, 8) | forward, back, turn (2, 8, 4, 6) |
 | A | select | turn clockwise (#) | fire (1) | right flipper (3), and the plunger | sow (5) | place a tile (5) | push (5) |
