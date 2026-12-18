@@ -248,7 +248,7 @@ MK_BLIT void frame_arc(int16_t x, int16_t y, uint8_t w, uint8_t h, uint8_t lower
 
     for (px = x; px <= x + w; px++) {
         int16_t dx2 = (int16_t)(2 * px - cx2);
-        uint16_t t = (uint16_t)(4 * a2 - (uint16_t)(dx2 * dx2)), s;
+        uint16_t t = (uint16_t)(a2 - (uint16_t)(dx2 * dx2)), s;
         int16_t py16;
 
         s = w == h ? t : (uint16_t)(((uint32_t)t * b2) / a2);
