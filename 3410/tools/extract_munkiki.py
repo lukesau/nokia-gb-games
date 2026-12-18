@@ -107,27 +107,26 @@ def decode_tone(data, which):
     SOUND_LOW plus those above 110 Hz for the ones under 440. Style 0 (natural) sounds a note for
     seven eighths of its time."""
     b = Bits(data)
-    count = b.get(8)
-    commands = [b.get(8) for _ in range(count)]
-    if commands != [0x4A, 0x3A]:
-        sys.exit(f"sound {which}: not a ringing tone ({commands})")
-    b.get(3)  # the song type: 2, a temporary tone
+    # Two commands of seven bits, the first filled to a byte: ringing tone
+    # programming, then sound.
+    count, programming, _, sound = b.get(8), b.get(7), b.get(1), b.get(7)
+    if (count, programming, sound) != (2, 0x25, 0x1D):
+        sys.exit(f"sound {which}: not a ringing tone ({count}, {programming:#x}, {sound:#x})")
+    if b.get(3) != 1:
+        sys.exit(f"sound {which}: not a basic song")
     for _ in range(b.get(4)):  # the title
         b.get(8)
-    b.get(8)  # patterns in the song
-    b.get(3)  # the pattern header
-    b.get(2)  # its id
-    b.get(4)  # how often it repeats: never here
-    b.get(8)  # what the header counts is not the instructions; the stream ends on its own
-    b.get(7)  # seven bits more, meaning unknown, before the first instruction
+    if b.get(8) != 1:
+        sys.exit(f"sound {which}: more than one pattern")
+    # The pattern's header: its id, how often it repeats (never here), and
+    # how many instructions it has.
+    if b.get(3) != 0 or b.get(2) != 0 or b.get(4) != 0:
+        sys.exit(f"sound {which}: a pattern that repeats")
+    # The scale is the octave: 0 has the A of 440 Hz, and 1 is the default.
     tempo, scale, style = DEFAULT_TEMPO, 1, 0
     notes = []
-    while b.left() >= 5:
+    for _ in range(b.get(8)):
         kind = b.get(3)
-        if kind == 0:
-            if b.left() > 16 or b.get(b.left()):
-                sys.exit(f"sound {which}: a second pattern")
-            break
         if kind == 1:
             value, duration, specifier = b.get(4), b.get(3), b.get(2)
             # A whole note is four beats.
@@ -142,7 +141,9 @@ def decode_tone(data, which):
             if value == 0:
                 notes.append((SOUND_REST, units))
                 continue
-            semitone = 12 * (scale - 1) + value - 10
+            if value > 12:
+                sys.exit(f"sound {which}: note {value}")
+            semitone = 12 * scale + value - 10
             if semitone < -24 or semitone > 47:
                 sys.exit(f"sound {which}: note {semitone} is out of the buzzer's range")
             note = semitone if semitone >= 0 else SOUND_LOW + semitone + 24
@@ -167,6 +168,9 @@ def decode_tone(data, which):
             b.get(4)  # the volume
         else:
             sys.exit(f"sound {which}: instruction {kind}")
+    # Only what ends the commands and fills the last byte may be left.
+    if b.left() > 15 or b.get(b.left()):
+        sys.exit(f"sound {which}: more after the pattern")
     out = bytearray()
     for note, units in notes:
         while units > 255:

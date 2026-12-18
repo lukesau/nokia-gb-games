@@ -70,9 +70,9 @@ under the line) and the list style the KVM draws the game's menus in
 bold font, the chosen one on a bar, a scrollbar, the soft keys).
 
 The sounds are the JAR's ringing tones decoded by the Smart Messaging
-format (no tempo is set in any, so 63 bpm is assumed) and played on the
-buzzer; the phone's own rendering of them was not heard, since MAME's
-DSP does not play them.
+format (each sets its tempo, 100 to 225 beats a minute, and its octaves)
+and played on the buzzer; the phone's own rendering of them was not
+heard, since MAME's DSP does not play them.
 
 ## Keys
 
