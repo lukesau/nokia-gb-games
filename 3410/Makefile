@@ -33,6 +33,7 @@ GB_FB := -DLCD_FB_WIDTH=160 -DLCD_FB_HEIGHT=144 -DLCD_PHONE_X=32 -DLCD_PHONE_Y=4
 GB_CFLAGS = -msm83 --opt-code-speed $(GB_FB) -DSNAKE2_STATE_AT=0xa100 -DSNAKE2_STATE_END=0xc000 \
 	-DSI_BANKED -DSI_PLATFORM_ROWS -DSI_ROWS_FAR=9 -DSI_ROWS_AT=0xb300 -DSI_ROWS_END=0xc000 -DSI_ROWS_BLOCK=gb_block_rows -DSI_ROWS_PUT=gb_rows_put -DSI_ROWS_FILL=gb_fill -DSI_ROWS_MADE=gb_rows_made -DSI_ROWS_TERRAIN -DSI_PLATFORM_FIND_HIT -DSI_PICS_AT=0xa100 -DSI_STATE_AT=0xa900 -DSI_STATE_END=0xb300 -DLCD_PLATFORM_COLUMNS -DSPRITE_PLATFORM_BAND -DSPRITE_PLATFORM_PRESENT -DNATIVE_PLATFORM_TILES -DNATIVE_PLATFORM_PALETTE \
 	-DMENU_TEXT_FAR -DBANTUMI_BANKED -DBANTUMI_PLATFORM_SEARCH -DBANTUMI_STATE_AT=0xa900 -DBANTUMI_STATE_END=0xab00 -DBANTUMI_SAVED_AT=0xab00 -DBANTUMI_SAVED_END=0xac00 \
+	-DLINK5_BANKED -DLINK5_AI_AT=0xa100 -DLINK5_AI_END=0xb400 -DLINK5_STATE_AT=0xb400 -DLINK5_STATE_END=0xb600 \
 	-Icore -I$(COMMON)/core -I$(COMMON)/bantumi -Iplatform/gb -I$(COMMON)/platform/gb -I$(ASSETS)
 # The SameBoy clone scripts/setup-sameboy.sh makes: its boot ROM, and its
 # core as a library (`make -C $(SAMEBOY) lib`) for tools/gb_run.
@@ -60,7 +61,7 @@ BUILD := build
 COMMON := ../common
 ASSETS := $(BUILD)/assets
 ASSET_SRC := $(ASSETS)/game_assets.c $(ASSETS)/snake2_data.c $(ASSETS)/game_tables.c $(ASSETS)/si_data.c \
-	$(ASSETS)/si_rows_a.c $(ASSETS)/si_rows_b.c $(ASSETS)/si_rows_index.c $(ASSETS)/bantumi_data.c $(ASSETS)/game_apart.c
+	$(ASSETS)/si_rows_a.c $(ASSETS)/si_rows_b.c $(ASSETS)/si_rows_index.c $(ASSETS)/bantumi_data.c $(ASSETS)/link5_data.c $(ASSETS)/game_apart.c
 CORE_SRC := $(wildcard core/*.c) $(wildcard $(COMMON)/core/*.c) $(COMMON)/bantumi/bantumi.c
 CORE_HDR := $(wildcard core/*.h) $(wildcard $(COMMON)/core/*.h) $(wildcard $(COMMON)/bantumi/*.h)
 INCLUDES := -Icore -I$(COMMON)/core -I$(COMMON)/bantumi -Iplatform/host -I$(COMMON)/platform/host -I$(ASSETS)
@@ -90,6 +91,8 @@ GB_BANK11 := core/si_demo.c
 # the pictures where they are.
 GB_BANTUMI_BANK := 12
 GB_BANK12 := $(COMMON)/bantumi/bantumi.c core/bantumi_play.c $(ASSETS)/bantumi_data.c
+# Link5: the game, its computer player, what drives it and its data.
+GB_BANK13 := core/link5.c core/link5_ai.c core/link5_play.c $(ASSETS)/link5_data.c
 # The pictures as the Game Boy draws them (core/si_rows.h): what draws
 # them in the first bank, their rows in two of their own.
 GB_ROWS_BANK := 9
@@ -98,7 +101,7 @@ GB_RELS := $(call gb_rels,0,$(filter-out platform/gb/main.c,$(GB_BANK0))) $(call
 	$(call gb_rels,2,$(GB_BANK2)) $(call gb_rels,3,$(GB_BANK3)) $(call gb_rels,4,$(GB_BANK4)) \
 	$(BUILD)/gb/$(GB_ROWS_BANK)/si_rows_a.rel $(BUILD)/gb/$(GB_ROWS_BANK)/si_rows_b.rel $(BUILD)/gb/4/si_rows.rel \
 	$(foreach n,$(GB_SI_BANKS),$(BUILD)/gb/$(n)/si_data.rel $(call gb_rels,$(n),$(GB_BANK$(n)))) \
-	$(call gb_rels,12,$(GB_BANK12)) $(BUILD)/gb/12/bantumi_pic.rel
+	$(call gb_rels,12,$(GB_BANK12)) $(BUILD)/gb/12/bantumi_pic.rel $(call gb_rels,13,$(GB_BANK13))
 
 GBA_ROM := $(BUILD)/nokia3410.gba
 GBA_TEST_ROM := $(BUILD)/nokia3410-keys.gba
@@ -113,7 +116,7 @@ KEYS ?= sssss
 # The game without the menus, for tools that drive it directly.
 GAME_SRC := $(filter-out core/menu.c core/menu_header.c $(COMMON)/core/font.c,$(CORE_SRC))
 
-.PHONY: help dump install-roms assets test frames golden-snake golden-si golden-si-menus golden-si-demos golden-bantumi golden-bantumi-demos check-golden check-menus gb check-gb bench-gb bench-report shot-gb run-gb gba check-gba shot-gba run-gba cards clean
+.PHONY: help dump install-roms assets test frames golden-snake golden-si golden-si-menus golden-si-demos golden-bantumi golden-bantumi-demos golden-link5 golden-link5-demos check-golden check-menus gb check-gb bench-gb bench-report shot-gb run-gb gba check-gba shot-gba run-gba cards clean
 
 help:
 	@echo "make dump      rebuild $(DUMP) from the Wintesla files in FLASH_FILES=$(FLASH_FILES)"
@@ -157,11 +160,11 @@ install-roms:
 
 assets: $(ASSET_SRC)
 
-$(ASSETS)/game_assets.c: tools/extract_assets.py tools/extract_si.py tools/extract_bantumi.py
+$(ASSETS)/game_assets.c: tools/extract_assets.py tools/extract_si.py tools/extract_bantumi.py tools/extract_link5.py
 	$(PYTHON) tools/extract_assets.py "$(DUMP)" $(ASSETS)
 
 $(ASSETS)/snake2_data.c $(ASSETS)/game_tables.c $(ASSETS)/si_data.c $(ASSETS)/si_rows_a.c $(ASSETS)/si_rows_b.c \
-	$(ASSETS)/si_rows_index.c $(ASSETS)/bantumi_data.c $(ASSETS)/game_apart.c: $(ASSETS)/game_assets.c
+	$(ASSETS)/si_rows_index.c $(ASSETS)/bantumi_data.c $(ASSETS)/link5_data.c $(ASSETS)/game_apart.c: $(ASSETS)/game_assets.c
 
 $(BUILD)/test_core: tests/test_core.c $(COMMON)/core/lcd.c core/rand.c core/sprite.c $(CORE_HDR)
 	@mkdir -p $(BUILD)
@@ -183,6 +186,9 @@ $(BUILD)/si_replay: platform/host/si_replay_main.c $(COMMON)/platform/host/pgm.c
 
 $(BUILD)/bantumi_replay: platform/host/bantumi_replay_main.c $(COMMON)/platform/host/pgm.c $(GAME_SRC) $(CORE_HDR) $(ASSET_SRC)
 	$(CC) $(CFLAGS) $(INCLUDES) -o $@ platform/host/bantumi_replay_main.c $(COMMON)/platform/host/pgm.c $(GAME_SRC) $(ASSET_SRC)
+
+$(BUILD)/link5_replay: platform/host/link5_replay_main.c $(COMMON)/platform/host/pgm.c $(GAME_SRC) $(CORE_HDR) $(ASSET_SRC)
+	$(CC) $(CFLAGS) -DLINK5_REPLAY $(INCLUDES) -o $@ platform/host/link5_replay_main.c $(COMMON)/platform/host/pgm.c $(GAME_SRC) $(ASSET_SRC)
 
 $(BUILD)/replay: platform/host/replay_main.c $(COMMON)/platform/host/pgm.c $(GAME_SRC) $(CORE_HDR) $(ASSET_SRC)
 	$(CC) $(CFLAGS) $(INCLUDES) -o $@ platform/host/replay_main.c $(COMMON)/platform/host/pgm.c $(GAME_SRC) $(ASSET_SRC)
@@ -309,8 +315,51 @@ golden-bantumi-demos:
 	cp run_golden_bantumi/nokia_dct3_lcdmirror_*.pgm golden/bantumi-t/
 	$(PYTHON) tools/bantumi_events.py --title run_golden_bantumi/error.log golden/bantumi-t
 
+# Link5's reference runs: the phone's game played by the fork's autopilot,
+# which answers the phone with a seeded generator, to the game's end. A run
+# is NAME:LEVEL:RULE:SECONDS[:SWITCHES], the switches more of the
+# autopilot's, comma-separated: c plays some moves anywhere on the board,
+# p pauses and continues. Run x sets Challenge 1 in the phone's menu first
+# and plays at the level and rule the phone has.
+LINK5_GOLDENS ?= a:1:0:240:L_SEED=1 b:3:1:300:L_SEED=5 c:2:1:300:L_SEED=9,L_WILD=60 p:2:1:300:L_SEED=4,L_PAUSE_AT=4
+LINK5_MENU_KEYS := enter,wait1500,up,wait300,up,wait300,up,wait300,up,wait1000,enter,wait1500,enter,wait1500,down,wait500,down,wait500,down,wait500,down,wait500,enter,wait7000
+LINK5_KEYS := $(LINK5_MENU_KEYS),enter,wait2000
+LINK5_CHALLENGE_KEYS := $(LINK5_MENU_KEYS),down,wait800,enter,wait1500,down,wait800,enter,wait1500,down,wait800,enter,wait2500,back,wait1500,up,wait800,enter,wait2000
+LINK5_DEMO_KEYS := $(LINK5_MENU_KEYS),down,wait800,down,wait800,enter,wait2500$(subst $(eval) ,,$(foreach n,1 2 3 4 5 6,,enter,wait25000))
+# The fork's autopilot.
+LINK5_BOT ?= $(DCT3_RE)/mame_nokia_3410_link5_bot.lua
+LINK5_RUN = $(MAKE) -C $(DCT3_RE) run-keys GAMES_PRODUCT=3410 RUN_DIR=$(abspath run_golden_link5) \
+	RUN_NVRAM_DIR=$(abspath run_golden_link5)/nvram \
+	RUN_EXTRA_ARGS="-autoboot_script $(abspath $(LINK5_BOT)) -debug -debugger none"
+
+golden-link5:
+	@test -x $(DCT3_RE)/mame/mame || { echo "Missing $(DCT3_RE)/mame/mame: build the fork first"; exit 1; }
+	@for run in $(LINK5_GOLDENS); do \
+		set -- $$(echo $$run | tr : ' '); dir=golden/link5-$$1; \
+		rm -rf run_golden_link5 $$dir && mkdir -p run_golden_link5 $$dir && \
+		$(LINK5_RUN) SECONDS=$$4 KEYS=$(LINK5_KEYS) RUN_ENV="L_LEVEL=$$2 L_RULE=$$3 $$(echo $$5 | tr , ' ')" || exit 1; \
+		cp run_golden_link5/nokia_dct3_lcdmirror_*.pgm $$dir/ && \
+		$(PYTHON) tools/link5_events.py run_golden_link5/error.log $$dir || exit 1; \
+	done
+	rm -rf run_golden_link5 golden/link5-x && mkdir -p run_golden_link5 golden/link5-x
+	$(LINK5_RUN) SECONDS=300 KEYS=$(LINK5_CHALLENGE_KEYS) RUN_ENV="L_SEED=2 L_WILD=0"
+	cp run_golden_link5/nokia_dct3_lcdmirror_*.pgm golden/link5-x/
+	$(PYTHON) tools/link5_events.py run_golden_link5/error.log golden/link5-x
+
+# The Instructions with their three demos, each left to run to its end,
+# twice round: recorded from the first demo on into golden/link5-i, and the
+# title before them into golden/link5-t.
+golden-link5-demos:
+	@test -x $(DCT3_RE)/mame/mame || { echo "Missing $(DCT3_RE)/mame/mame: build the fork first"; exit 1; }
+	rm -rf run_golden_link5 golden/link5-i golden/link5-t && mkdir -p run_golden_link5 golden/link5-i golden/link5-t
+	$(LINK5_RUN) SECONDS=240 KEYS=$(LINK5_DEMO_KEYS)
+	cp run_golden_link5/nokia_dct3_lcdmirror_*.pgm golden/link5-i/
+	$(PYTHON) tools/link5_events.py --demos run_golden_link5/error.log golden/link5-i
+	cp run_golden_link5/nokia_dct3_lcdmirror_*.pgm golden/link5-t/
+	$(PYTHON) tools/link5_events.py --title run_golden_link5/error.log golden/link5-t
+
 # Skipped when the reference runs have not been recorded.
-check-golden: $(BUILD)/replay $(BUILD)/si_replay $(BUILD)/bantumi_replay
+check-golden: $(BUILD)/replay $(BUILD)/si_replay $(BUILD)/bantumi_replay $(BUILD)/link5_replay
 	@for dir in golden/snake2-*; do \
 		if [ -f $$dir/events.txt ]; then \
 			out=$$(mktemp -d) && $(BUILD)/replay $$dir/events.txt $$out $$(cat $$dir/setup.txt) && \
@@ -334,6 +383,14 @@ check-golden: $(BUILD)/replay $(BUILD)/si_replay $(BUILD)/bantumi_replay
 			diff $$dir/sounds.txt $$out/sounds.txt > $$out/sounds.diff \
 				|| { echo "$$dir: sounds differ (phone <, replay >):"; head -20 $$out/sounds.diff; exit 1; }; \
 		else echo "no $$dir/events.txt: run make golden-bantumi; skipped"; fi; \
+	done
+	@for dir in golden/link5-*; do \
+		if [ -f $$dir/events.txt ]; then \
+			out=$$(mktemp -d) && $(BUILD)/link5_replay $$dir/events.txt $$out $$(cat $$dir/setup.txt) && \
+			$(PYTHON) tools/check_replay.py $$out $$dir || exit 1; \
+			diff $$dir/sounds.txt $$out/sounds.txt > $$out/sounds.diff \
+				|| { echo "$$dir: sounds differ (phone <, replay >):"; head -20 $$out/sounds.diff; exit 1; }; \
+		else echo "no $$dir/events.txt: run make golden-link5; skipped"; fi; \
 	done
 
 # The menu pages against frames of the phone's own, captured in MAME and
@@ -430,6 +487,10 @@ $(BUILD)/gb/12/bantumi_pic.rel: core/si_pic.c $(CORE_HDR)
 	@mkdir -p $(@D)
 	$(SDCC) $(GB_CFLAGS) -DSI_PIC_RENDER_ONLY -Dsi_pic_render=bantumi_pic_render --codeseg CODE_12 -bo 12 -c $< -o $@
 
+$(BUILD)/gb/13/%.rel: %.c $(CORE_HDR) $(ASSET_SRC)
+	@mkdir -p $(@D)
+	$(SDCC) $(GB_CFLAGS) --codeseg CODE_13 -bo 13 -c $< -o $@
+
 # Bantumi's search, in its bank.
 $(BUILD)/gb/search.rel: $(COMMON)/bantumi/search.s
 	@mkdir -p $(BUILD)/gb
@@ -444,12 +505,12 @@ $(BUILD)/gb/%.rel: $(COMMON)/platform/gb/%.s
 	@mkdir -p $(BUILD)/gb
 	$(SDAS) -o $@ $<
 
-# MBC5 with its rumble pin and battery-backed RAM, sixteen ROM banks (13
+# MBC5 with its rumble pin and battery-backed RAM, sixteen ROM banks (14
 # used) and 8 KiB of RAM. The linker does not mind the first bank running
 # over into the second, so its end is checked here.
 $(BUILD)/nokia3410%gb: $(BUILD)/gb/crt0.rel $(BUILD)/gb/search.rel $(BUILD)/gb/blocks.rel $(BUILD)/gb/native_put.rel $(BUILD)/gb/band.rel $(BUILD)/gb/bcall.rel $(BUILD)/gb/si_fast.rel $(BUILD)/gb/0/main%rel $(GB_RELS)
 	$(SDCC) -msm83 --no-std-crt0 -Wl-b_CODE_1=0x14000 -Wl-b_CODE_2=0x24000 -Wl-b_CODE_3=0x34000 -Wl-b_CODE_4=0x44000 \
-		$(foreach n,$(GB_SI_BANKS),-Wl-b_CODE_$(n)=0x$(shell printf %X $(n))4000) -Wl-b_CODE_9=0x94000 -Wl-b_CODE_10=0xA4000 -Wl-b_CODE_12=0xC4000 \
+		$(foreach n,$(GB_SI_BANKS),-Wl-b_CODE_$(n)=0x$(shell printf %X $(n))4000) -Wl-b_CODE_9=0x94000 -Wl-b_CODE_10=0xA4000 -Wl-b_CODE_12=0xC4000 -Wl-b_CODE_13=0xD4000 \
 		-o $(BUILD)/gb/$(basename $(notdir $@)).ihx $^
 	@$(PYTHON) $(COMMON)/tools/gb_bank_check.py $(BUILD)/gb/$(basename $(notdir $@)).map
 	@$(PYTHON) tools/gb_mirror_check.py $(BUILD)/gb/$(basename $(notdir $@)).map
@@ -522,6 +583,9 @@ SI_DEMO_GB_FRAMES := 1400 1500 1600
 # Bantumi: its title, then a game, one pit sown and the phone's answer.
 BT_GB_KEYS := zssdddssswwsww
 BT_GB_FRAMES := 1300 1500 1700
+# Link5: a game four tiles in, the phone having answered each.
+L5_GB_KEYS := zssddddssslluswrswdswls
+L5_GB_FRAMES := 1300 1500 1700 2000
 
 check-gb: $(GB_TEST_ROM) $(BUILD)/gb_run $(BUILD)/frame_gb
 	$(PYTHON) tools/check_gb_run.py $(BUILD)/gb_run $(GB_TEST_ROM) $(SAMEBOY_BOOT) $(BUILD)/frame_gb "$(KEYS)" $(GB_FRAMES)
@@ -531,6 +595,8 @@ check-gb: $(GB_TEST_ROM) $(BUILD)/gb_run $(BUILD)/frame_gb
 	$(PYTHON) tools/check_gb_run.py $(BUILD)/gb_run $(GB_TEST_ROM) $(SAMEBOY_BOOT) $(BUILD)/frame_gb "$(SI_DEMO_GB_KEYS)" $(SI_DEMO_GB_FRAMES)
 	@$(MAKE) --no-print-directory $(GB_TEST_ROM) KEYS=$(BT_GB_KEYS) >/dev/null
 	$(PYTHON) tools/check_gb_run.py $(BUILD)/gb_run $(GB_TEST_ROM) $(SAMEBOY_BOOT) $(BUILD)/frame_gb "$(BT_GB_KEYS)" $(BT_GB_FRAMES)
+	@$(MAKE) --no-print-directory $(GB_TEST_ROM) KEYS=$(L5_GB_KEYS) >/dev/null
+	$(PYTHON) tools/check_gb_run.py $(BUILD)/gb_run $(GB_TEST_ROM) $(SAMEBOY_BOOT) $(BUILD)/frame_gb "$(L5_GB_KEYS)" $(L5_GB_FRAMES)
 
 # Headless screenshot of the Game Boy ROM after KEYS, as a PNG.
 shot-gb: $(GB_TEST_ROM) $(BUILD)/gb_run

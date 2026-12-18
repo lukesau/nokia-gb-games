@@ -13,7 +13,7 @@ and the maps that followed it (`docs/games_applications_3410.md`,
 | Snake II | native, adapted from the 3310 | ported; see README.md |
 | Bantumi | native, adapted from the 3310 | 3310 mapping; pit table at `0x4beccc`; title pictures unchanged |
 | Bumper | native, new (pinball) | needs a full map; handler `0x2d6d1c` |
-| Link5 | native, new | needs a full map; handler `0x32ae6e` |
+| Link5 | native, new | ported; see README.md |
 | Munkiki's Castles | Java (MIDP, Nokia UI API) | decompile the JAR, port by hand; no Java VM on the console |
 
 Pairs II is not on the 3410. Handlers and how the games are reached are in the fork's `docs/games_applications_3410.md`.

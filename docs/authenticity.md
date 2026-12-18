@@ -253,6 +253,22 @@ The map is the fork's `games_bantumi_3410.md`; the code is the 3310's
 | Redraw after every event but a closing one, a demo's first and Menu | measured | the framework is not traced | frames |
 | The search in Game Boy assembly | port, the 3310's | `common/bantumi/search.s` | only against the host |
 
+### Link5 (3410)
+
+The map is the fork's `games_link5_3410.md`.
+
+| Feature | Evidence | Where in the firmware | Checked by |
+|---|---|---|---|
+| Board, cursor and its wrap at the edges, tiles, marks round a tile, turns, faces | traced | `0x2ce0e4`, `0x2ce840`, `0x2cd47a`, `0x2ce2d8`, `0x2ce49c` | frames (`golden/link5-a`..`c`) |
+| The phone's move at levels 1 to 3, both rules | traced | `0x3a2810`, `0x27a4ce` and what they call | frames, the random numbers drawn per event, and 1,000 positions against the firmware's routines run in Unicorn |
+| Five in a row, the line's blink, the forbidden lines under Professional, results | traced | `0x2cd84c`, `0x2cdaec` | frames, sounds |
+| Challenge 1 | traced + data | board at `0x406888` | frames (`link5-x`) |
+| Pause and Continue | traced | `0x32adc4`, `0x2ce72c` | frames (`link5-p`) |
+| Title | traced + data | `0x3ddeb2`, `0x3ddd3e`, places at `0x4bac38` | frames (`link5-t`) |
+| Instructions demos | traced + data | `0x32a134`, `0x32a070` | frames, sounds (`link5-i`) |
+| Menu, Options, Rules, Challenges, Level page | measured + data | strings 111..118 | by eye against MAME |
+| A board with no cell left | not traced | | guarded only |
+
 ## Mismatches found
 
 Places where a comment, README or map claims more than the evidence, or

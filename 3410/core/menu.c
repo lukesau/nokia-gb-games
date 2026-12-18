@@ -2,6 +2,7 @@
 #include "menu_header.h"
 
 #include "bantumi_play.h"
+#include "link5_play.h"
 #include "font.h"
 #include "native_tiles.h"
 #include "game.h"
@@ -77,7 +78,8 @@ enum {
     SCREEN_BT_BEANS,
     SCREEN_BT_LEVEL,
     SCREEN_BT_HELP,
-    SCREEN_BT_DEMO
+    SCREEN_BT_DEMO,
+    SCREEN_L5_CHOICE
 };
 
 /* Space Impact's menu. Continue is there only while a game is paused. */
@@ -209,6 +211,14 @@ static uint8_t si_held;    /* the buttons held in the game, MENU_KEY_ bits */
 static uint8_t bt_item, bt_item_top, bt_paused, bt_option, bt_beans, bt_level, bt_help;
 static uint8_t bt_demo_waiting; /* as si_demo_waiting */
 static struct game_settings bt_settings;
+/* Link5 goes through Bantumi's screens: its menu has the same items, and
+   the two games take the same events. Its options are the rules, the
+   challenge and the level; its record's option keeps the rules in bit 0
+   and the challenge in bit 1, and l5_choice is the one of the two shown. */
+#define IS_L5 (game == GAME_LINK5)
+#define L5_HELP_TEXTS 3
+#define L5_LEVELS 3
+static uint8_t l5_choice;
 
 /* The phone's LCD; the full-screen variant's own menus; its board. */
 enum {
@@ -1140,7 +1150,16 @@ static const char *bt_item_name(uint8_t index)
 
 static const char *bt_option_name(uint8_t index)
 {
+    if (IS_L5)
+        return index == 0 ? text_rules : index == 1 ? text_challenges : text_level;
     return index ? text_level : text_no_of_beans;
+}
+
+static const char *l5_choice_name(uint8_t index)
+{
+    if (bt_option)
+        return index ? text_challenge_1 : text_challenge_off;
+    return index ? text_professional : text_beginner;
 }
 
 static const char *bt_beans_name(uint8_t index)
@@ -1161,13 +1180,34 @@ static const char *bt_help_text(uint8_t which)
         text_help_bantumi_1, text_help_bantumi_2, text_help_bantumi_3, text_help_bantumi_4, text_help_bantumi_5
     };
 
-    return texts[which];
+    static const char *const l5_texts[L5_HELP_TEXTS] = { text_help_link5_1, text_help_link5_2, text_help_link5_3 };
+
+    return IS_L5 ? l5_texts[which] : texts[which];
+}
+
+/* The two games' drivers. */
+static uint8_t bt_play_open(uint8_t event, uint8_t a)
+{
+    return IS_L5 ? link5_play_open(event, a) : bantumi_play_open(event, a);
+}
+
+static void bt_play_pause(void)
+{
+    if (IS_L5) {
+        link5_play_call(LINK5_EVENT_PAUSE, 0);
+        link5_play_stop();
+    } else {
+        bantumi_play_call(BANTUMI_EVENT_PAUSE, 0);
+        bantumi_play_stop(0);
+    }
 }
 
 static void bt_menu_open(void)
 {
     screen = SCREEN_BT_MENU;
     bt_item = bt_item_top = 0;
+    if (IS_L5)
+        bt_paused = link5_saved;
 }
 
 static void bt_help_open(uint8_t which)
@@ -1182,7 +1222,7 @@ static void bt_help_open(uint8_t which)
    MAME). */
 static void bt_help_next(void)
 {
-    bt_help_open(bt_help < BT_HELP_TEXTS - 1 ? (uint8_t)(bt_help + 1) : 0);
+    bt_help_open(bt_help < (IS_L5 ? L5_HELP_TEXTS : BT_HELP_TEXTS) - 1 ? (uint8_t)(bt_help + 1) : 0);
 }
 
 /* The game asked to be closed: its title ended, a game ended, or a demo
@@ -1213,12 +1253,15 @@ static void bt_open(uint8_t which, uint8_t event, uint8_t a)
     board_drawn = 0;
     bantumi_level = (uint8_t)(bt_settings.level + 1);
     bantumi_beans = bt_beans_count();
-    bt_done(bantumi_play_open(event, a));
+    link5_level = bantumi_level;
+    link5_rule = bt_settings.option & 1;
+    link5_challenge = (bt_settings.option >> 1) & 1;
+    bt_done(bt_play_open(event, a));
 }
 
 static uint8_t bt_elapse(void)
 {
-    uint8_t done = bantumi_play_elapse(MENU_FRAME_US);
+    uint8_t done = IS_L5 ? link5_play_elapse(MENU_FRAME_US) : bantumi_play_elapse(MENU_FRAME_US);
 
     if (done & BANTUMI_PLAY_TICKED)
         bt_demo_waiting = 0;
@@ -1227,21 +1270,23 @@ static uint8_t bt_elapse(void)
 
 static uint8_t bt_play_key(uint8_t key)
 {
+    /* Link5: the pad moves the cursor and A puts a tile down, as 2, 4, 6,
+       8 and 5 do on the phone. */
     static const uint8_t codes[] = { BANTUMI_KEY_HASH, 0xff, 5, BANTUMI_KEY_STAR, 4, 6 };
-    uint8_t code = key < sizeof codes ? codes[key] : 0xfe;
+    static const uint8_t l5_codes[] = { 2, 8, 5, 0xff, 4, 6 };
+    uint8_t code = key < sizeof codes ? (IS_L5 ? l5_codes[key] : codes[key]) : 0xfe;
 
     if (code == 0xff)
         return 0;
     if (code == 0xfe) {
         /* Pause: the game puts itself away, as on the phone. */
-        bantumi_play_call(BANTUMI_EVENT_PAUSE, 0);
-        bantumi_play_stop(0);
+        bt_play_pause();
         bt_paused = 1;
         board_drawn = 0;
         bt_menu_open();
         return 1;
     }
-    return bt_done(bantumi_play_key(code));
+    return bt_done(IS_L5 ? link5_play_key(code) : bantumi_play_key(code));
 }
 
 static void bt_menu_select(void)
@@ -1251,6 +1296,11 @@ static void bt_menu_select(void)
         /* As the phone does: a new game, then the game it put away, which
            stands still until a key. */
         bt_paused = 0;
+        if (IS_L5) {
+            link5_play_call(LINK5_EVENT_NEW_GAME, 1);
+            bt_open(SCREEN_BT_PLAY, LINK5_EVENT_CONTINUE, 0);
+            break;
+        }
         bantumi_play_call(BANTUMI_EVENT_NEW_GAME, 1);
         bt_open(SCREEN_BT_PLAY, BANTUMI_EVENT_CONTINUE, 0);
         bantumi_play_stop(1);
@@ -1258,7 +1308,7 @@ static void bt_menu_select(void)
     case BT_ITEM_NEW_GAME:
         bt_paused = 0;
         bt_open(SCREEN_BT_PLAY, BANTUMI_EVENT_NEW_GAME, 1);
-        bt_done(bantumi_play_open(BANTUMI_EVENT_START, 0));
+        bt_done(bt_play_open(BANTUMI_EVENT_START, 0));
         break;
     case BT_ITEM_OPTIONS:
         screen = SCREEN_BT_OPTIONS;
@@ -1303,8 +1353,7 @@ static uint8_t handle_key(uint8_t key)
         return bt_play_key(key);
     if (screen == SCREEN_BT_DEMO) {
         /* As in Space Impact's: any key ends a demo, C back to the menu. */
-        bantumi_play_call(BANTUMI_EVENT_PAUSE, 0);
-        bantumi_play_stop(0);
+        bt_play_pause();
         if (key == MENU_KEY_BACK)
             bt_menu_open();
         else
@@ -1341,8 +1390,7 @@ static uint8_t handle_key(uint8_t key)
     case SCREEN_BT_TITLE:
         /* A key ends the title: C back to the list, any other into the
            game's menu. */
-        bantumi_play_call(BANTUMI_EVENT_PAUSE, 0);
-        bantumi_play_stop(0);
+        bt_play_pause();
         if (key == MENU_KEY_BACK)
             screen = SCREEN_SELECT;
         else
@@ -1358,9 +1406,12 @@ static uint8_t handle_key(uint8_t key)
         break;
     case SCREEN_BT_OPTIONS:
         if (key == MENU_KEY_DOWN || key == MENU_KEY_UP) {
-            short_list_move(key, 2, &bt_option);
+            short_list_move(key, IS_L5 ? 3 : 2, &bt_option);
         } else if (key == MENU_KEY_SELECT) {
-            if (bt_option == 0) {
+            if (IS_L5 && bt_option < 2) {
+                screen = SCREEN_L5_CHOICE;
+                l5_choice = (bt_settings.option >> bt_option) & 1;
+            } else if (bt_option == 0) {
                 screen = SCREEN_BT_BEANS;
                 bt_beans = (uint8_t)(bt_beans_count() - 3);
             } else {
@@ -1382,14 +1433,25 @@ static uint8_t handle_key(uint8_t key)
             screen = SCREEN_BT_OPTIONS;
         }
         break;
+    case SCREEN_L5_CHOICE:
+        if (key == MENU_KEY_DOWN || key == MENU_KEY_UP) {
+            short_list_move(key, 2, &l5_choice);
+        } else if (key == MENU_KEY_SELECT) {
+            bt_settings.option = (uint8_t)((bt_settings.option & (2 >> bt_option)) | l5_choice << bt_option);
+            platform_settings_save(GAME_LINK5, &bt_settings);
+            screen = SCREEN_BT_OPTIONS;
+        } else if (key == MENU_KEY_BACK) {
+            screen = SCREEN_BT_OPTIONS;
+        }
+        break;
     case SCREEN_BT_LEVEL:
-        if (key == MENU_KEY_UP && bt_level < BANTUMI_LEVELS - 1) {
+        if (key == MENU_KEY_UP && bt_level < (IS_L5 ? L5_LEVELS : BANTUMI_LEVELS) - 1) {
             bt_level++;
         } else if (key == MENU_KEY_DOWN && bt_level > 0) {
             bt_level--;
         } else if (key == MENU_KEY_SELECT) {
             bt_settings.level = bt_level;
-            platform_settings_save(GAME_BANTUMI, &bt_settings);
+            platform_settings_save(game, &bt_settings);
             screen = SCREEN_BT_OPTIONS;
         } else if (key == MENU_KEY_BACK) {
             screen = SCREEN_BT_OPTIONS;
@@ -1466,9 +1528,15 @@ static uint8_t handle_key(uint8_t key)
                 si_top = record.top_score;
                 si_paused = 0;
                 si_open(SCREEN_SI_TITLE, SI_EVENT_TITLE, 0);
-            } else if (game == GAME_BANTUMI) {
-                if (!platform_settings_load(GAME_BANTUMI, &bt_settings))
+            } else if (game == GAME_BANTUMI || game == GAME_LINK5) {
+                if (!platform_settings_load(game, &bt_settings))
                     bt_settings.level = bt_settings.option = 0;
+                if (IS_L5) {
+                    if (bt_settings.level >= L5_LEVELS)
+                        bt_settings.level = 0;
+                    game_srand(seed_fixed ? 1 : (uint32_t)uptime + 1);
+                    link5_saved = 0;
+                }
                 bt_paused = 0;
                 bt_open(SCREEN_BT_TITLE, BANTUMI_EVENT_TITLE, 0);
             } else if (game == GAME_SNAKE) {
@@ -1596,9 +1664,9 @@ uint8_t menu_key(uint8_t key)
     uint8_t was_setting = setting, was_value = value, was_maze = maze, was_option = option, was_page = help_page;
     uint8_t was_si_item = si_item, was_si_top = si_item_top;
     uint8_t was_bt_item = bt_item, was_bt_top = bt_item_top, was_bt_option = bt_option, was_beans = bt_beans;
-    uint8_t changed;
+    uint8_t was_choice = l5_choice, changed;
 
-    changed = handle_key(key);
+    changed = handle_key(key) || l5_choice != was_choice;
     return changed || screen != was_screen || games_item != was_games || game != was_game || item != was_item
            || item_top != was_top || setting != was_setting || value != was_value || maze != was_maze
            || option != was_option || help_page != was_page || si_item != was_si_item || si_item_top != was_si_top
@@ -1733,16 +1801,19 @@ static void draw_phone(void)
         draw_level(SNAKE2_LEVELS, level);
         break;
     case SCREEN_BT_MENU:
-        draw_list(text_bantumi, bt_item_count(), bt_item, bt_item_top, bt_item_name, text_select);
+        draw_list(game_name(game), bt_item_count(), bt_item, bt_item_top, bt_item_name, text_select);
         break;
     case SCREEN_BT_OPTIONS:
-        draw_list(text_game_options, 2, bt_option, 0, bt_option_name, text_select);
+        draw_list(text_game_options, IS_L5 ? 3 : 2, bt_option, 0, bt_option_name, text_select);
+        break;
+    case SCREEN_L5_CHOICE:
+        draw_list(bt_option ? text_challenges : text_rules, 2, l5_choice, 0, l5_choice_name, text_select);
         break;
     case SCREEN_BT_BEANS:
         draw_list(text_no_of_beans, 3, bt_beans, 0, bt_beans_name, text_select);
         break;
     case SCREEN_BT_LEVEL:
-        draw_level(BANTUMI_LEVELS, bt_level);
+        draw_level(IS_L5 ? L5_LEVELS : BANTUMI_LEVELS, bt_level);
         break;
     case SCREEN_BT_HELP:
         si_help_next = draw_wrapped(&font_small_bold, 0, LIST_Y, HELP_LINE_HEIGHT, SI_HELP_LINES, LCD_WIDTH, si_help_page);
@@ -1939,10 +2010,13 @@ static void draw_native(void)
         native_hint(text_hint_select);
         break;
     case SCREEN_BT_MENU:
-        native_list(text_bantumi, bt_item_count(), bt_item, bt_item_name);
+        native_list(game_name(game), bt_item_count(), bt_item, bt_item_name);
         break;
     case SCREEN_BT_OPTIONS:
-        native_list(text_game_options, 2, bt_option, bt_option_name);
+        native_list(text_game_options, IS_L5 ? 3 : 2, bt_option, bt_option_name);
+        break;
+    case SCREEN_L5_CHOICE:
+        native_list(bt_option ? text_challenges : text_rules, 2, l5_choice, l5_choice_name);
         break;
     case SCREEN_BT_BEANS:
         native_list(text_no_of_beans, 3, bt_beans, bt_beans_name);
@@ -2052,7 +2126,10 @@ void menu_draw(void)
         return;
     }
     if (screen == SCREEN_BT_TITLE || screen == SCREEN_BT_PLAY || screen == SCREEN_BT_DEMO) {
-        bantumi_render(!board_drawn);
+        if (IS_L5)
+            link5_render();
+        else
+            bantumi_render(!board_drawn);
         sprite_present(!board_drawn);
         board_drawn = 1;
         return;

@@ -44,17 +44,26 @@ What is there so far:
   Game Boy the phone's search at the hardest level runs at about 60% of
   the phone's pace on a DMG and at full pace on a Game Boy Color or
   Advance;
+- Link5: five in a row on a 15 by 15 board against the phone, frame for
+  frame as the phone plays it at its three levels, under both rules
+  (Beginner, and Professional, where black may not make two threes, two
+  fours or a line of six), Challenge 1's board, a pause and Continue; its
+  title, its menu (Options with the rules, the challenges and the level,
+  Instructions), and the Instructions' three texts with their three
+  demos. The phone's move is worked out by the firmware's search,
+  checked position by position against the firmware run in an emulator;
+  on a Game Boy it takes about a second;
 - the games' Settings (Game sounds, Game lights, Shakes, Club Nokia ID),
   the vibrator as a rumble motor (Snake II's from a death to the second
   blink, Space Impact's for three ticks, as on the 3410, but half as
   long, see `../common/core/rumble.h`), and the games' sounds: Snake
-  II's eat, death and game over, and every one of Space Impact's and
-  Bantumi's, which their replays check against the phone's, call for
+  II's eat, death and game over, and every one of Space Impact's,
+  Bantumi's and Link5's, which their replays check against the phone's, call for
   call;
 - the top score and the chosen level, maze and beans, kept in
   battery-backed cartridge RAM.
 
-Not yet: Bumper and Link5, the Chapters note's tick, the main menu's
+Not yet: Bumper, the Chapters note's tick, the main menu's
 Games icon and the lists' sliding highlight.
 
 The game is shown at the phone's size, in the middle of the Game Boy's
@@ -71,16 +80,17 @@ full-screen variant's menus at the GBA's size, its Snake II board 29 by 17
 cells shown at 2x over the whole screen. The keys are the same; the
 vibrator drives a rumble cartridge's motor.
 
-| | Menus | Snake II | Space Impact | Bantumi |
-|---|---|---|---|---|
-| D-pad | up and down | steer (2, 4, 6, 8) | fly (8, 0, *, #) | left and right move the hand (4, 6), up passes the first move (#) |
-| A | select | turn clockwise (#) | fire (1) | sow (5) |
-| B | back | turn anticlockwise (*) | special weapon (4) | hint, at level 1 (*) |
-| Start, Select | select | pause | pause | pause |
+| | Menus | Snake II | Space Impact | Bantumi | Link5 |
+|---|---|---|---|---|---|
+| D-pad | up and down | steer (2, 4, 6, 8) | fly (8, 0, *, #) | left and right move the hand (4, 6), up passes the first move (#) | move the cursor (2, 4, 6, 8) |
+| A | select | turn clockwise (#) | fire (1) | sow (5) | place a tile (5) |
+| B | back | turn anticlockwise (*) | special weapon (4) | hint, at level 1 (*) | |
+| Start, Select | select | pause | pause | pause | pause |
 
 See [docs/plan.md](docs/plan.md) and, in the RE fork,
 `docs/games_applications_3410.md`, `docs/games_snake2_3410.md`,
-`docs/games_si_3410.md` and `docs/games_bantumi_3410.md`.
+`docs/games_si_3410.md`, `docs/games_bantumi_3410.md` and
+`docs/games_link5_3410.md`.
 
 ## Building
 
@@ -91,11 +101,11 @@ the RE fork, in whose `ports/` directory this repository is kept, or
 checks; `make check-gb` and `make check-gba` run the ROMs headlessly
 against the host's frames (`check-gba` with mGBA's core, which
 `../common/scripts/setup-mgba.sh` builds).
-`make golden-snake`, `make golden-si` and `make golden-bantumi` record
-Snake II, Space Impact and Bantumi games in the fork's MAME
-(`golden-si-menus` Space Impact's title and High scores, `golden-si-demos`
-and `golden-bantumi-demos` the Instructions' demos, the latter with
-Bantumi's title) and `make check-golden` replays them through the core; `make check-menus` compares
+`make golden-snake`, `make golden-si`, `make golden-bantumi` and
+`make golden-link5` record Snake II, Space Impact, Bantumi and Link5
+games in the fork's MAME (`golden-si-menus` Space Impact's title and High
+scores, `golden-si-demos`, `golden-bantumi-demos` and `golden-link5-demos`
+the Instructions' demos, the last two with the game's title) and `make check-golden` replays them through the core; `make check-menus` compares
 the menu pages with the phone's in `golden/menus/`.
 
 ## Firmware policy
