@@ -4,10 +4,12 @@
 #include <string.h>
 #include "link5_ai.h"
 
+#include "slow_ram.h"
+
 #ifdef LINK5_AI_AT
 __at(LINK5_AI_AT) uint8_t l5_mem[L5_MEM_SIZE];
 #else
-uint8_t l5_mem[L5_MEM_SIZE];
+uint8_t l5_mem[L5_MEM_SIZE] SLOW_RAM;
 #endif
 uint8_t l5_level, l5_rule;
 int8_t l5_move_x, l5_move_y;
@@ -43,7 +45,7 @@ static __at(LINK5_AI_AT + L5_MEM_SIZE) struct work work;
 typedef char l5_work_fits[LINK5_AI_AT + L5_MEM_SIZE + sizeof(struct work) <= LINK5_AI_END ? 1 : -1];
 #endif
 #else
-static struct work work;
+static struct work work SLOW_RAM;
 #endif
 #define recs work.recs
 #define scores work.scores

@@ -1,3 +1,4 @@
+#include "slow_ram.h"
 #include "bumper_play.h"
 
 #include "bumper.h"
@@ -37,7 +38,7 @@ static uint8_t was_vib;
 #ifdef BUMPER_STATE_AT
 static __at(BUMPER_STATE_AT + BUMPER_STATE_SIZE) struct b_game put_away;
 #else
-static struct b_game put_away;
+static struct b_game put_away SLOW_RAM;
 #endif
 
 /* The phone divides milliseconds by 255/32 for its timer. */

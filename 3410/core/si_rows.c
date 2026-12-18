@@ -1,3 +1,4 @@
+#include "slow_ram.h"
 #include "si_rows.h"
 
 #include <string.h>
@@ -10,7 +11,7 @@
 __at(SI_ROWS_AT) struct si_rows_ram si_rows_ram;
 typedef char si_rows_fits[SI_ROWS_AT + sizeof(struct si_rows_ram) <= SI_ROWS_END && SI_ROWS_AT % 128 == 0 ? 1 : -1];
 #else
-struct si_rows_ram si_rows_ram;
+struct si_rows_ram si_rows_ram SLOW_RAM;
 #endif
 
 #define ROW_BYTES SI_ROWS_ROW_BYTES /* from a tile row to the next */

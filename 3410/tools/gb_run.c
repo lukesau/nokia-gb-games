@@ -18,8 +18,10 @@
      writes:LOW:HIGH:COUNT  print the next COUNT writes to the hexadecimal
                   address range, and the instruction that made each
      hits:N:ADDR  run N screen frames and print how often the instruction
-                  at hexadecimal ADDR was reached; hits:N:ADDR:BANK only
-                  while that ROM bank was mapped
+                  at hexadecimal ADDR was reached; ADDR@BANK counts it in
+                  that ROM bank only
+     spmin:N      run N screen frames and print the lowest the stack
+                  pointer went
      times:N:ADDR,ADDR...  run N screen frames and print the cycle at
                   which each of the instructions at those addresses is
                   reached; one written !ADDR ends the step when reached
@@ -184,21 +186,20 @@ int main(int argc, char **argv)
             GB_set_write_memory_callback(gb, on_write);
         } else if (strncmp(step, "hits:", 5) == 0) {
             /* hits:N:ADDR runs N frames and prints how often the instruction
-               at hexadecimal ADDR was reached; with :BANK after it, only
-               while that ROM bank was mapped. */
-            char *colon = NULL;
+               at hexadecimal ADDR was reached. */
+            char *colon = NULL, *at = NULL;
             long frames = strtol(step + 5, &colon, 10);
-            unsigned addr = colon && *colon ? (unsigned)strtoul(colon + 1, &colon, 16) : 0, hits = 0;
-            long bank = colon && *colon == ':' ? strtol(colon + 1, NULL, 10) : -1;
+            unsigned addr = colon && *colon ? (unsigned)strtoul(colon + 1, &at, 16) : 0, hits = 0;
+            int bank = at && *at == '@' ? (int)strtol(at + 1, NULL, 10) : -1; /* ADDR@BANK: in that ROM bank only */
             uint64_t left = (uint64_t)frames * 70224 * 2;
 
             while (left > 0) {
                 unsigned cycles;
+                uint16_t mapped = 0;
 
                 if (GB_get_registers(gb)->pc == addr) {
-                    uint16_t mapped = 0;
-
-                    GB_get_direct_access(gb, GB_DIRECT_ACCESS_ROM, NULL, &mapped);
+                    if (bank >= 0)
+                        GB_get_direct_access(gb, GB_DIRECT_ACCESS_ROM, NULL, &mapped);
                     if (bank < 0 || mapped == bank)
                         hits++;
                 }
@@ -206,6 +207,22 @@ int main(int argc, char **argv)
                 left = left > cycles ? left - cycles : 0;
             }
             printf("%04x: reached %u times in %ld frames\n", addr, hits, frames);
+        } else if (strncmp(step, "spmin:", 6) == 0) {
+            /* spmin:N runs N frames and prints the lowest the stack pointer
+               went. */
+            long frames = strtol(step + 6, NULL, 10);
+            uint64_t left = (uint64_t)frames * 70224 * 2;
+            unsigned low = 0xffff;
+
+            while (left > 0) {
+                unsigned cycles, sp = GB_get_registers(gb)->sp;
+
+                if (sp < low)
+                    low = sp;
+                cycles = GB_run(gb);
+                left = left > cycles ? left - cycles : 0;
+            }
+            printf("stack pointer's lowest: %04x in %ld frames\n", low, frames);
         } else if (strncmp(step, "times:", 6) == 0) {
             /* times:N:ADDR,ADDR... runs N frames and prints the cycle,
                counted from the step's start, at which each of the

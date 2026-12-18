@@ -2,6 +2,7 @@
  * Follows the phone's routines one for one; see docs/games_bumper_3410.md in
  * the firmware fork for the addresses. Positions are 1/16 pixel with y
  * negative downwards, as on the phone. */
+#include "slow_ram.h"
 #include "bumper.h"
 
 #include <string.h>
@@ -28,7 +29,7 @@ typedef char b_boxes_fit[B_NBOX2 <= B_MAX_BOX && B_NBOX3 <= B_MAX_BOX ? 1 : -1];
 
 #ifndef BUMPER_STATE_AT
 struct b_game b;
-static struct b_boxes b_boxes;
+static struct b_boxes b_boxes SLOW_RAM;
 #endif
 
 static void b_sound(uint16_t id)
@@ -1060,7 +1061,14 @@ static void plunger(uint8_t demo)
 /* 0x2d643c */
 uint8_t b_tick(uint8_t demo) BUMPER_FAR
 {
+#ifdef BUMPER_RECS_AT
+    /* On the Game Boy in cartridge RAM, after the drawing's (bumper.h). */
+    static __at(BUMPER_RECS_AT) struct rec ra;
+    static __at(BUMPER_RECS_AT + sizeof(struct rec)) struct rec rb;
+    typedef char bumper_recs_fit[BUMPER_RECS_AT + 2 * sizeof(struct rec) <= BUMPER_STATE_END ? 1 : -1];
+#else
     static struct rec ra, rb;
+#endif
     int32_t spd[2];
     uint8_t g, i;
     spd[0] = 0; spd[1] = 0;
@@ -1154,7 +1162,7 @@ void b_ready(void) BUMPER_FAR
     for (i = 0; i < b.nobj; i++, all++, o++) {
         kind = o->kind;
         b_boxes.first[i] = next;
-        ax0 = ay0 = 0x7fff; ax1 = ay1 = -0x8000;
+        ax0 = ay0 = 0x7fff; ax1 = ay1 = -0x7fff - 1;
         if (kind == 2) {
             /* 0x297ce4's box for a light */
             ax0 = o->x; ax1 = o->x + b_shapes[2].w; ay0 = o->y; ay1 = o->y + b_shapes[2].h;

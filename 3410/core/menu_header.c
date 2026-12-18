@@ -26,3 +26,35 @@ void menu_header_draw(const char *title, uint8_t number)
     lcd_fill_rect(x + width, MENU_HEADER_LINE_Y, number_x - 2 - x - width, 1, 1);
     font_draw(&font_tiny_plain, number_x, 0, digits, 1);
 }
+
+#ifdef MUNKIKI_BANKED
+/* Munkiki's Castles draws its text a glyph at a time from the fonts,
+   which are in this bank (munkiki_int.h). */
+#include <string.h>
+
+#include "munkiki_int.h"
+
+static uint8_t mk_glyph_of(const struct font *f, char c, uint16_t *columns)
+{
+    uint8_t code = (uint8_t)c, i, n;
+
+    if (code < FONT_FIRST_CHAR || code > FONT_LAST_CHAR)
+        code = '?';
+    i = (uint8_t)(code - FONT_FIRST_CHAR);
+    n = (uint8_t)(f->offsets[i + 1] - f->offsets[i]);
+    if (columns)
+        memcpy(columns, f->columns + f->offsets[i], n * sizeof *columns);
+    return n;
+}
+
+uint8_t mk_glyph_menu(uint8_t which, char c, uint16_t *columns) MK_FAR
+{
+    return mk_glyph_of(which == 0 ? &font_small_plain : which == 1 ? &font_medium_bold
+                       : which == 2 ? &font_large_bold : &font_small_bold, c, columns);
+}
+
+uint8_t mk_glyph_tiny(char c, uint16_t *columns) MK_FAR
+{
+    return mk_glyph_of(&font_tiny_plain, c, columns);
+}
+#endif

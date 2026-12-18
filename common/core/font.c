@@ -57,6 +57,9 @@ int font_draw(const struct font *font, int x, int y, const char *text, uint8_t c
 {
     int start = x;
     uint8_t height = font_height(font);
+    /* Clipped whole when the line does not fit the view's height. */
+    uint8_t shown = (uint8_t)(y >= 0 && y + height <= lcd_view_h);
+    uint8_t *row = shown ? lcd_fb + (y + lcd_view_y) * LCD_STRIDE : 0;
 
     while (*text && *text != '\n') {
         uint8_t i = glyph_index(*text++);
@@ -69,10 +72,10 @@ int font_draw(const struct font *font, int x, int y, const char *text, uint8_t c
             uint16_t bits = *column;
             uint8_t mask, *pixel;
 
-            if (x < 0 || x >= lcd_view_w || y < 0 || y + height > lcd_view_h)
+            if (!shown || x < 0 || x >= lcd_view_w)
                 continue;
             mask = lcd_bit[(x + lcd_view_x) & 7];
-            for (pixel = lcd_fb + (y + lcd_view_y) * LCD_STRIDE + ((x + lcd_view_x) >> 3); bits; pixel += LCD_STRIDE, bits >>= 1) {
+            for (pixel = row + ((x + lcd_view_x) >> 3); bits; pixel += LCD_STRIDE, bits >>= 1) {
                 if (!(bits & 1))
                     continue;
                 if (color)
@@ -84,7 +87,7 @@ int font_draw(const struct font *font, int x, int y, const char *text, uint8_t c
         FONTS_CLOSE();
     }
     /* Mark what was drawn, clipped as the columns above were. */
-    if (y >= 0 && y + height <= lcd_view_h) {
+    if (shown) {
         int left = start < 0 ? 0 : start, right = x > lcd_view_w ? lcd_view_w : x;
 
         if (right > left)
