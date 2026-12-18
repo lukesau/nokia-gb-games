@@ -14,7 +14,9 @@
       of its data so that it reads the same at the same address whichever
       of them is mapped, and 11 its demos; 9 and 10 its pictures' rows;
    12  Bantumi (common/bantumi/), its data, its search and the graphics
-      library's drawing again.
+      library's drawing again;
+   13  Link5 (core/link5.c), its data and its search (core/link5_ai.c);
+   14  Bumper (core/bumper.c), its drawing and its data.
 
    The main loop runs with bank 1 mapped. A call into bank 2 or 3 goes
    through one of the far_ functions here, which map that bank for the call

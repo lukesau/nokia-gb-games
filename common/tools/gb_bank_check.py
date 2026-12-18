@@ -14,7 +14,7 @@ BANK = 0x4000
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
     areas = {}
     for line in open(sys.argv[1]):
@@ -32,6 +32,9 @@ def main():
     over = [n for n, size in used.items() if size > BANK]
     if over:
         sys.exit(f"bank {over} does not fit")
+    # The stack comes down from the work RAM's end into what is left.
+    if len(sys.argv) == 3 and 0x2000 - ram < int(sys.argv[2]):
+        sys.exit(f"work RAM: {0x2000 - ram} bytes left for the stack, {sys.argv[2]} wanted")
 
 
 if __name__ == "__main__":

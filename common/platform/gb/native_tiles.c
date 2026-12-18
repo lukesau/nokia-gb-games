@@ -6,8 +6,15 @@
    the tile map names them in order. A made screen keeps that, except that
    empty cells and full ones name two tiles kept for them; every other cell
    gets its tile copied into its own. So nothing is drawn: a screen is
-   about a hundred and fifty tiles copied and its tile map written, a few
-   frames.
+   about a hundred and fifty tiles copied, one in each line's horizontal
+   blank (native_put.s has how), and its tile map written.
+
+   Which tiles those are takes longer to work out than to copy. So a
+   screen is worked out whole first, with the screen before it still up,
+   and then copied in one go, which takes about a frame. The list of the
+   tiles and the new tile map are kept in lcd_fb meanwhile: with a made
+   screen up it does not hold what is on the screen, and the menus clear
+   it before they draw into it again. What was used of it is left clear.
 
    Only the first bit plane is written. The ports' palette (NATIVE_PALETTE)
    takes the colour from that plane alone, so what the second holds from
@@ -15,7 +22,10 @@
 
    This file and the screens are in one bank, NATIVE_BANK; the tiles fill
    the next (native_put.s, in the first bank, reads them). The port says
-   what both are and calls these through its far_ functions. */
+   what both are and calls these through its far_ functions.
+
+   The functions in assembly take their first argument in de and their
+   second in bc or a, and return in bc, as the compiler calls them. */
 #include <stdint.h>
 
 #include <string.h>
@@ -114,10 +124,442 @@ uint8_t native_up;
 #define NO_ROW 0xff
 static uint8_t cursor_row = NO_ROW;
 
+/* A screen being worked out, in lcd_fb: the tiles to copy, row by row as
+   native_copy takes them (4 bytes a cell and 2 to end each row), and then
+   the tile map. */
+#define LIST (lcd_fb)
+#define LIST_SIZE (CELLS_Y * (CELLS_X * 4 + 2))
+#define MAPS (lcd_fb + LIST_SIZE)
+
+/* For row_put: the number the map names the row's first cell by, where
+   the row of the map it makes goes, and the same row of the screen up (or
+   no_row), whose cells it goes through as it goes through the row's. */
+static uint8_t row_first_id, *map_at;
+static const uint16_t *old_at;
+static uint8_t old_n, id_bias;
+static const uint16_t no_row[1] = { 0 };
+/* After the last cell of a row. */
+static const uint16_t no_more[1] = { 0xffff };
+/* For the functions in assembly. */
+static uint8_t *row_at, *list_at;
+static const uint8_t *fb_at;
+static uint8_t cells, eight[8];
+
+/* 8 bytes to the first bit plane of the tile at `tile`, in one batch.
+
+   SYNC is native_put.s's wait, which has what it is for: it ends at the
+   start of a horizontal blank, or in the vertical blank with a line or
+   more left, or at once with the LCD off, interrupts off. */
+static void put_tile(uint8_t *tile, const uint8_t *bytes) __naked
+{
+    (void)tile;
+    (void)bytes;
+    __asm
+	.macro	SYNC ?again, ?late, ?vb, ?m3, ?m0, ?go
+again:
+	di
+	ldh	a, (#0xff40)
+	rla
+	jr	nc, go
+	ldh	a, (#0xff44)
+	cp	a, #143
+	jr	c, m3
+	jr	z, late
+	cp	a, #152
+	jr	nc, late
+	ldh	a, (#0xff41)
+	and	a, #0x03
+	dec	a
+	jr	z, go
+late:
+	ei
+vb:
+	ldh	a, (#0xff44)
+	cp	a, #143
+	jr	c, again
+	cp	a, #145
+	jr	c, vb
+	cp	a, #151
+	jr	c, again
+	jr	vb
+m3:
+	ldh	a, (#0xff41)
+	and	a, #0x03
+	cp	a, #0x03
+	jr	nz, m3
+m0:
+	ldh	a, (#0xff41)
+	and	a, #0x03
+	jr	nz, m0
+go:
+	.endm
+
+	ld	h, b
+	ld	l, c
+	SYNC
+	.rept	7
+	ld	a, (hl+)
+	ld	(de), a
+	inc	e
+	inc	e
+	.endm
+	ld	a, (hl)
+	ld	(de), a
+	ei
+	ret
+    __endasm;
+}
+
+/* A row of the tile map, 20 bytes, in two batches. */
+static void put_row(uint8_t *map, const uint8_t *bytes) __naked
+{
+    (void)map;
+    (void)bytes;
+    __asm
+	ld	h, b
+	ld	l, c
+	ld	b, #2
+1$:
+	SYNC
+	.rept	9
+	ld	a, (hl+)
+	ld	(de), a
+	inc	e
+	.endm
+	ld	a, (hl+)
+	ld	(de), a
+	ei
+	inc	e
+	dec	b
+	jr	nz, 1$
+	ret
+    __endasm;
+}
+
+/* A byte of the tile map. A passing check leaves 20 cycles for the write,
+   which comes 6 after it. */
+static void put_byte(uint8_t *at, uint8_t value) __naked
+{
+    (void)at;
+    (void)value;
+    __asm
+	ld	b, a
+	di
+1$:
+	ldh	a, (#0xff41)
+	and	a, #0x02
+	jr	nz, 1$
+	ld	a, b
+	ld	(de), a
+	ei
+	ret
+    __endasm;
+}
+
+/* A row of a screen (native_gen.c): its row of the tile map made at
+   map_at, each made cell's own tile being row_first_id + its column, and
+   the tiles of its made cells listed at list_at for native_copy, the
+   row's first tile being at `tiles`. A cell that has the
+   same tile in the row at old_at is not copied again: both rows are in
+   the order of their columns, and a cell is its column << 11 | its tile,
+   so the same cell is the same number. */
+static void row_put(const uint16_t *row, uint8_t *tiles) __naked
+{
+    (void)row;
+    (void)tiles;
+    __asm
+	ld	a, c
+	ld	(#_row_at), a
+	ld	a, b
+	ld	(#_row_at + 1), a
+	ld	hl, #_map_at
+	ld	a, (hl+)
+	ld	h, (hl)
+	ld	l, a
+	;; A cell of the map is at map_at + its column, and its own tile is
+	;; row_first_id + its column: the low byte of where it is, + this.
+	ld	a, (#_row_first_id)
+	sub	a, l
+	ld	(#_id_bias), a
+	ld	a, #EMPTY_ID
+	ld	c, #20
+1$:
+	ld	(hl+), a
+	dec	c
+	jr	nz, 1$
+	;; bc = the cell of the old row to compare with, or no_more.
+	ld	hl, #_old_at
+	ld	a, (hl+)
+	ld	h, (hl)
+	ld	l, a
+	ld	a, (hl+)
+	inc	hl
+	ld	(#_old_n), a
+	ld	b, h
+	ld	c, l
+	or	a, a
+	jr	nz, 10$
+	ld	bc, #_no_more
+10$:
+	ld	h, d
+	ld	l, e
+	ld	a, (hl+)
+	inc	hl
+	ld	(#_cells), a
+	or	a, a
+	jp	z, 9$
+2$:
+	ld	a, (hl+)
+	ld	e, a			; the tile, low byte
+	ld	a, (hl+)
+	ld	d, a			; the column << 3, and the high bits of the tile
+	push	hl			; the next cell
+	rrca
+	rrca
+	rrca
+	and	a, #0x1f
+	ld	hl, #_map_at
+	add	a, (hl)
+	inc	hl
+	ld	h, (hl)
+	ld	l, a
+	jr	nc, 3$
+	inc	h
+3$:
+	ld	a, d
+	and	a, #0x07
+	jr	nz, 4$
+	ld	a, e
+	dec	a
+	jr	nz, 4$
+	ld	(hl), #FULL_ID
+	jr	8$
+4$:
+	ld	a, (#_id_bias)
+	add	a, l
+	ld	(hl), a			; the tile of the cell
+	;; Nothing to copy when the screen up has the same cell: on through
+	;; its row to the first cell that is not before this one.
+5$:
+	inc	bc
+	ld	a, (bc)
+	dec	bc
+	cp	a, d
+	jr	c, 50$
+	jr	nz, 6$
+	ld	a, (bc)
+	cp	a, e
+	jr	z, 8$
+	jr	nc, 6$
+50$:
+	inc	bc
+	inc	bc
+	ld	hl, #_old_n
+	dec	(hl)
+	jr	nz, 5$
+	ld	bc, #_no_more
+6$:
+	;; The tile of the cell is 16 bytes a column from the first of the row.
+	ld	a, d
+	and	a, #0xf8
+	ld	l, a
+	ld	h, #0
+	add	hl, hl
+	ld	a, (#_row_at)
+	add	a, l
+	ld	l, a
+	ld	a, (#_row_at + 1)
+	adc	a, h
+	ld	h, a
+	push	hl
+	;; Its bytes, in the bank of the tiles: the first made tile is 2.
+	ld	a, d
+	and	a, #0x07
+	ld	h, a
+	ld	l, e
+	add	hl, hl
+	add	hl, hl
+	add	hl, hl
+	ld	de, #(_native_tiles - 16)
+	add	hl, de
+	ld	d, h
+	ld	e, l
+	ld	hl, #_list_at
+	ld	a, (hl+)
+	ld	h, (hl)
+	ld	l, a
+	ld	a, e
+	ld	(hl+), a
+	ld	a, d
+	ld	(hl+), a
+	pop	de
+	ld	a, e
+	ld	(hl+), a
+	ld	a, d
+	ld	(hl+), a
+	ld	a, l
+	ld	(#_list_at), a
+	ld	a, h
+	ld	(#_list_at + 1), a
+8$:
+	ld	hl, #_cells
+	dec	(hl)
+	pop	hl
+	jp	nz, 2$
+9$:
+	;; The end of the tiles of the row.
+	ld	hl, #_list_at
+	ld	a, (hl+)
+	ld	h, (hl)
+	ld	l, a
+	inc	hl
+	ld	(hl), #0
+	inc	hl
+	ld	a, l
+	ld	(#_list_at), a
+	ld	a, h
+	ld	(#_list_at + 1), a
+	ret
+    __endasm;
+}
+
+/* A row of lcd_fb's 20 cells, from its first byte `fb`, to the first bit
+   plane of their tiles, from `tiles` on. A framebuffer row is 20 bytes,
+   so a cell is every 20th byte from its first. A cell whose 8 bytes are
+   the same, an empty or a full one, is written as it is found; another is
+   collected first. */
+static void fb_row(uint8_t *tiles, const uint8_t *fb) __naked
+{
+    (void)tiles;
+    (void)fb;
+    __asm
+	ld	a, c
+	ld	(#_fb_at), a
+	ld	a, b
+	ld	(#_fb_at + 1), a
+	ld	a, #20
+	ld	(#_cells), a
+1$:
+	ld	hl, #_fb_at
+	ld	a, (hl+)
+	ld	h, (hl)
+	ld	l, a
+	ld	bc, #20
+	ld	a, (hl)
+	.rept	7
+	add	hl, bc
+	cp	a, (hl)
+	jp	nz, 2$
+	.endm
+	ld	c, a
+	ld	h, d
+	ld	l, e
+	SYNC
+	ld	a, c
+	.rept	7
+	ld	(hl+), a
+	inc	l
+	.endm
+	ld	(hl), a
+	ei
+	jp	4$
+2$:
+	ld	hl, #_fb_at
+	ld	a, (hl+)
+	ld	h, (hl)
+	ld	l, a
+	push	de
+	ld	de, #_eight
+	.rept	8
+	ld	a, (hl)
+	ld	(de), a
+	inc	de
+	add	hl, bc
+	.endm
+	pop	de
+	ld	hl, #_eight
+	SYNC
+	.rept	7
+	ld	a, (hl+)
+	ld	(de), a
+	inc	e
+	inc	e
+	.endm
+	ld	a, (hl)
+	ld	(de), a
+	ei
+4$:
+	;; The next cell, and its tile 16 bytes on.
+	ld	a, e
+	and	a, #0xf0
+	add	a, #16
+	ld	e, a
+	jr	nc, 5$
+	inc	d
+5$:
+	ld	hl, #_fb_at
+	inc	(hl)
+	jr	nz, 6$
+	inc	hl
+	inc	(hl)
+6$:
+	ld	hl, #_cells
+	dec	(hl)
+	jp	nz, 1$
+	ret
+    __endasm;
+}
+
+/* `n` bytes from `at` on made 0. */
+static void clear(uint8_t *at, uint16_t n) __naked
+{
+    (void)at;
+    (void)n;
+    __asm
+	ld	h, d
+	ld	l, e
+	xor	a, a
+	;; Four at a time, and then the rest.
+	srl	b
+	rr	c
+	rra
+	srl	b
+	rr	c
+	rra
+	ld	e, a			; the rest, in the top two bits
+	inc	b
+	inc	c
+	xor	a, a
+	jr	2$
+1$:
+	ld	(hl+), a
+	ld	(hl+), a
+	ld	(hl+), a
+	ld	(hl+), a
+2$:
+	dec	c
+	jr	nz, 1$
+	dec	b
+	jr	nz, 1$
+	bit	7, e
+	jr	z, 3$
+	ld	(hl+), a
+	ld	(hl+), a
+3$:
+	bit	6, e
+	ret	z
+	ld	(hl), a
+	ret
+    __endasm;
+}
+
 /* The first cell of a row: its tile, and the number the map names it by. */
 static uint8_t row_first(uint8_t ty)
 {
-    return (uint8_t)((ty < SPLIT_ROW ? ty : ty - SPLIT_ROW) * CELLS_X);
+    if (ty >= SPLIT_ROW)
+        ty -= SPLIT_ROW;
+    /* x 20, the cells across. */
+    return (uint8_t)((ty << 4) + (ty << 2));
 }
 
 static uint8_t *row_tiles(uint8_t ty)
@@ -127,37 +569,55 @@ static uint8_t *row_tiles(uint8_t ty)
 
 uint8_t native_show(uint16_t id)
 {
-    const uint16_t *rows, *was, *old;
-    uint8_t ty, n;
+    /* Not on the stack, where the compiler is slow to reach them. */
+    static const uint16_t *rows, *was, *now;
+    static const uint8_t *list;
+    static uint8_t ty, *map, differs[CELLS_Y];
 
     if (id >= native_screen_count || native_screen_start[id] == 0xffff)
         return 0;
     rows = native_screen_rows + native_screen_start[id];
-    /* Over a made screen, only the cells whose tiles differ are copied:
-       the cursor's cells are made plain first. */
+    /* Over a made screen, only the cells whose tiles differ are copied. */
     was = shown;
-    if (was && cursor_row != NO_ROW)
+    list_at = LIST;
+    map_at = MAPS;
+    now = rows;
+    for (ty = 0; ty < CELLS_Y; ty++, now++, map_at += CELLS_X) {
+        old_at = no_row;
+        differs[ty] = 1;
+        if (was) {
+            /* The same row: nothing to do. */
+            if (*was == *now) {
+                differs[ty] = 0;
+                was++;
+                continue;
+            }
+            old_at = native_row_data + *was++;
+        }
+        row_first_id = row_first(ty);
+        row_put(native_row_data + *now, row_tiles(ty));
+    }
+    /* The cells of the cursor are made plain first, as the screen up has
+       them. */
+    if (shown && cursor_row != NO_ROW)
         native_cursor(cursor_row, 0);
-    if (!was) {
-        native_put_tile(EMPTY_TILE, empty);
-        native_put_tile(FULL_TILE, full);
+    if (!shown) {
+        put_tile(EMPTY_TILE, empty);
+        put_tile(FULL_TILE, full);
     }
     shown = rows;
     native_up = 1;
-    for (ty = 0; ty < CELLS_Y; ty++) {
-        memset(native_old, 0, sizeof native_old);
-        if (was) {
-            /* The same row: nothing to do. */
-            if (was[ty] == rows[ty])
-                continue;
-            old = native_row_data + was[ty];
-            for (n = (uint8_t)*old++; n; n--, old++)
-                native_old[(uint8_t)(*old >> 11)] = *old & 0x7ff;
-        }
-        native_first = row_first(ty);
-        native_row(native_row_data + rows[ty], row_tiles(ty));
-        native_put_row(MAP + ty * 32, native_map_row);
+    list = LIST;
+    map = MAP;
+    map_at = MAPS;
+    for (ty = 0; ty < CELLS_Y; ty++, map += 32, map_at += CELLS_X) {
+        if (!differs[ty])
+            continue;
+        list = native_copy(list);
+        put_row(map, map_at);
     }
+    clear(LIST, (uint16_t)(list_at - LIST));
+    clear(MAPS, CELLS_X * CELLS_Y);
     /* In case the screen was blanked (platform_native_blank). */
     set_palette(NATIVE_PALETTE);
     return 1;
@@ -166,12 +626,14 @@ uint8_t native_show(uint16_t id)
 /* The tile of the screen up at a cell: 0 empty, 1 full, or a made one. */
 static uint16_t shown_tile(uint8_t tx, uint8_t ty)
 {
-    const uint16_t *p = native_row_data + shown[ty];
+    /* A cell's two bytes, the low one first: the column is the top five
+       bits of the high one. */
+    const uint8_t *p = (const uint8_t *)(native_row_data + shown[ty]);
     uint8_t n;
 
-    for (n = (uint8_t)*p++; n; n--, p++)
-        if ((uint8_t)(*p >> 11) == tx)
-            return *p & 0x7ff;
+    for (n = *p, p += 2; n; n--, p += 2)
+        if ((uint8_t)(p[1] >> 3) == tx)
+            return (uint16_t)((p[1] & 7) << 8 | p[0]);
     return 0;
 }
 
@@ -194,10 +656,13 @@ void native_cursor(uint8_t row, uint8_t on)
 
         if (tile >= 2)
             native_get_far(bytes, native_tiles[tile - 2]);
-        for (i = 0; i < 8; i++)
-            bytes[i] = (uint8_t)((tile == 0 ? 0 : tile == 1 ? 0xff : bytes[i]) | (on ? c[2 + i] : 0));
-        native_put_tile(row_tiles(ty) + ((uint16_t)tx << 4), bytes);
-        native_put_byte(MAP + ty * 32 + tx, (uint8_t)(row_first(ty) + tx));
+        else
+            memset(bytes, tile ? 0xff : 0, sizeof bytes);
+        if (on)
+            for (i = 0; i < 8; i++)
+                bytes[i] |= c[2 + i];
+        put_tile(row_tiles(ty) + ((uint16_t)tx << 4), bytes);
+        put_byte(MAP + ty * 32 + tx, (uint8_t)(row_first(ty) + tx));
     }
 }
 
@@ -205,7 +670,7 @@ void native_cursor(uint8_t row, uint8_t on)
    palette; with `fb`, the tiles made from lcd_fb as well. */
 static uint8_t leave(const uint8_t *fb)
 {
-    uint8_t tx, ty;
+    uint8_t tx, ty, map_row[CELLS_X];
 
     if (!shown)
         return 0;
@@ -217,12 +682,12 @@ static uint8_t leave(const uint8_t *fb)
         uint8_t first = row_first(ty);
 
         if (fb) {
-            native_fb_row(row_tiles(ty), fb);
+            fb_row(row_tiles(ty), fb);
             fb += 8 * LCD_STRIDE;
         }
         for (tx = 0; tx < CELLS_X; tx++)
-            native_map_row[tx] = (uint8_t)(first + tx);
-        native_put_row(MAP + ty * 32, native_map_row);
+            map_row[tx] = (uint8_t)(first + tx);
+        put_row(MAP + ty * 32, map_row);
     }
     return 1;
 }

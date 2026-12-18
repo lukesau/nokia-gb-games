@@ -5,7 +5,12 @@
 
 #include "lcd.h"
 
+#ifdef SPRITES_AT
+__at(SPRITES_AT) struct sprite sprites[SPRITE_COUNT + 1];
+typedef char sprites_fit[SPRITES_AT + sizeof sprites <= SPRITES_END ? 1 : -1];
+#else
 struct sprite sprites[SPRITE_COUNT + 1];
+#endif
 static uint16_t free_head;
 
 uint8_t sprite_screen[LCD_WIDTH * SPRITE_SCREEN_BANDS];

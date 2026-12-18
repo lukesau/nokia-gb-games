@@ -372,7 +372,7 @@ $(BUILD)/gb/0/main.rel $(BUILD)/gb/0/main-keys.rel: platform/gb/main.c $(CORE_HD
 # The keys it presses, in the menus' bank.
 $(BUILD)/gb/1/start_keys.rel $(BUILD)/gb/1/start_keys-keys.rel: platform/gb/start_keys.c FORCE
 	@mkdir -p $(BUILD)/gb/1
-	$(SDCC) $(GB_CFLAGS) '-DSTART_KEYS="$(if $(findstring keys,$@),$(KEYS))"' --codeseg CODE_1 --constseg CODE_1 -c $< -o $@
+	$(SDCC) $(GB_CFLAGS) '-DSTART_KEYS="$(if $(findstring -keys,$@),$(KEYS))"' --codeseg CODE_1 --constseg CODE_1 -c $< -o $@
 
 # Bantumi's search, in its bank.
 $(BUILD)/gb/search.rel: $(COMMON)/bantumi/search.s

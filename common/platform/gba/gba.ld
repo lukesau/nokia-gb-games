@@ -1,4 +1,5 @@
-/* Cartridge ROM at 0x08000000, variables in the 32 KiB internal work RAM. */
+/* Cartridge ROM at 0x08000000, variables in the 32 KiB internal work RAM;
+   those marked SLOW_RAM (core/slow_ram.h) in the 256 KiB external one. */
 OUTPUT_FORMAT("elf32-littlearm")
 OUTPUT_ARCH(arm)
 ENTRY(_start)
@@ -7,6 +8,7 @@ MEMORY
 {
     rom   (rx)  : ORIGIN = 0x08000000, LENGTH = 32M
     iwram (rwx) : ORIGIN = 0x03000000, LENGTH = 32K
+    ewram (rw)  : ORIGIN = 0x02000000, LENGTH = 256K
 }
 
 __sp_irq = 0x03007fa0;
@@ -41,6 +43,14 @@ SECTIONS
         . = ALIGN(4);
         __bss_end = .;
     } > iwram
+
+    .ewram (NOLOAD) :
+    {
+        __ewram_start = .;
+        *(.ewram_bss .ewram_bss.*)
+        . = ALIGN(4);
+        __ewram_end = .;
+    } > ewram
 
     /DISCARD/ : { *(.ARM.exidx* .ARM.attributes .comment) }
 }

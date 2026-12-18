@@ -52,6 +52,13 @@ reset:
     strlo   r3, [r1], #4
     blo     2b
 
+    @ And what is kept in the external work RAM.
+    ldr     r1, =__ewram_start
+    ldr     r2, =__ewram_end
+4:  cmp     r1, r2
+    strlo   r3, [r1], #4
+    blo     4b
+
     ldr     r0, =main
     mov     lr, pc
     bx      r0

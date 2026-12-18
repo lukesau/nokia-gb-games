@@ -233,8 +233,17 @@ static void draw_box_bitmap(uint16_t place, uint8_t w, uint8_t ht, uint8_t x, ui
    lines along its top and bottom, and at the top a medal each side. */
 void draw_score_box(uint16_t value, uint8_t y, uint8_t medals)
 {
-    uint8_t x = (uint8_t)((LCD_WIDTH - HS_BOX_W) / 2), right = (uint8_t)(x + HS_BOX_W - BOX_END_W), i, j;
-    uint16_t divisor = 10000;
+    draw_score_box_of(value, HS_DIGITS, y, medals);
+}
+
+void draw_score_box_of(uint32_t value, uint8_t digits, uint8_t y, uint8_t medals)
+{
+    uint8_t width = (uint8_t)(digits * 8 + 10);
+    uint8_t x = (uint8_t)((LCD_WIDTH - width) / 2), right = (uint8_t)(x + width - BOX_END_W), i, j;
+    uint32_t divisor = 1;
+
+    for (i = 1; i < digits; i++)
+        divisor *= 10;
 
     if (medals) {
         draw_box_bitmap((uint16_t)(HS_MEDAL - SNAKE2_BOX_BASE), HS_MEDAL_W, HS_MEDAL_W, 1, 1);
@@ -245,8 +254,8 @@ void draw_score_box(uint16_t value, uint8_t y, uint8_t medals)
     for (i = (uint8_t)(x + BOX_END_W); i < right; i++)
         for (j = 0; j < BOX_H; j++)
             put_pixel(i, (uint8_t)(y + j), (uint8_t)(j == 0 || j >= BOX_H - 2));
-    for (i = 0; i < HS_DIGITS; i++, divisor /= 10)
-        draw_box_bitmap((uint16_t)(BOX_DIGIT_0 + value / divisor % 10 * BOX_DIGIT_W), BOX_DIGIT_W, BOX_DIGIT_H,
+    for (i = 0; i < digits; i++, divisor /= 10)
+        draw_box_bitmap((uint16_t)(BOX_DIGIT_0 + (uint8_t)(value / divisor % 10) * BOX_DIGIT_W), BOX_DIGIT_W, BOX_DIGIT_H,
                         (uint8_t)(x + BOX_END_W + i * BOX_DIGIT_PITCH), (uint8_t)(y + 1));
 }
 

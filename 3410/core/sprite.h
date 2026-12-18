@@ -58,7 +58,14 @@ struct sprite {
 };
 
 /* sprites[0] is only the head of the list. */
+/* Only Bantumi makes sprites, afresh for every game and after every
+   pause (sprite_reset), so on the Game Boy the pool is in cartridge RAM
+   after Bantumi's state, with SDCC's __at: the work RAM is short. */
+#ifdef SPRITES_AT
+extern __at(SPRITES_AT) struct sprite sprites[SPRITE_COUNT + 1];
+#else
 extern struct sprite sprites[SPRITE_COUNT + 1];
+#endif
 
 #define sprite_kind(s) ((s)->flags & 7)
 #define sprite_mode(s) (((s)->flags >> 3) & 7)

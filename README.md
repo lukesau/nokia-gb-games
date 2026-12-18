@@ -10,7 +10,7 @@ this repository.
 |---|---|---|---|
 | [Nokia 3210](3210/README.md) | Snake, Memory, Rotation | yes | yes |
 | [Nokia 3310](3310/README.md) | Snake II, Space Impact, Bantumi, Pairs II | yes | yes |
-| [Nokia 3410](3410/README.md) | Snake II, Space Impact, Bantumi | yes | yes |
+| [Nokia 3410](3410/README.md) | Snake II, Space Impact, Bumper, Bantumi, Link5, Munkiki's Castles (GBA only) | yes | yes |
 | [Nokia 5110](5110/README.md) | Memory, Snake, Logic | yes | yes |
 
 ![The 3210's first screen, list of games, and Rotation, Snake and Memory being played](3210/docs/banner.png)
@@ -56,9 +56,10 @@ The 3310 and 3410 followed the same way.
   built on, shared by the three ports (`make setup`).
 - `docs/combined-rom.md`: the plan for one ROM holding all three phones,
   picked on the first screen.
-- `docs/authenticity.md`: where each part of the ports comes from: traced
-  from the firmware's code, read from its data, measured in MAME, or the
-  port's own.
+- `docs/authenticity.md`: how faithful each port is, game by game: what is
+  from the firmware's code, what from its data, what from watching the
+  phone in MAME, and what is the port's own. `docs/authenticity-audit.md`
+  is the ledger behind it, with the addresses.
 - `Makefile`: runs a target in every port: `make gb`, `make gba`, `make
   test`, `make check-golden`, `make check-gb`, `make cards` and so on;
   `make -C 3310 <target>` runs one port's.
