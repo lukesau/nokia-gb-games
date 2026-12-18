@@ -1100,27 +1100,59 @@ static int16_t axis_pow[3][5][3]; /* an axis's rotated scale, doubled 0 to 4 tim
 #endif
 
 
+/* Whether a triangle in eye space shows the eye its back: its normal,
+   the cross product of two sides, against the way to a vertex. The sides
+   are halved until they fit sixteen bits and the normal until it fits
+   fifteen, so the products fit thirty-two; a face seen at a shallow
+   angle, a block's side beside Munkiki, needs all of that to be told
+   from one turned away. */
+static int16_t side16(int16_t a, int16_t b, uint8_t k)
+{
+    return (int16_t)(((int32_t)a - b) >> k);
+}
+
+static uint8_t faces_away(const struct vertex *v0, const struct vertex *v1, const struct vertex *v2)
+{
+    int16_t ax, ay, az, bx, by, bz;
+    int32_t nx, ny, nz, m;
+    uint8_t k = 0;
+
+    if (v0->x < -16000 || v0->x > 16000 || v1->x < -16000 || v1->x > 16000 || v2->x < -16000
+        || v2->x > 16000 || v0->y < -16000 || v0->y > 16000 || v1->y < -16000 || v1->y > 16000
+        || v2->y < -16000 || v2->y > 16000 || v0->z < -16000 || v0->z > 16000 || v1->z < -16000
+        || v1->z > 16000 || v2->z < -16000 || v2->z > 16000)
+        k = 1;
+    ax = side16(v1->x, v0->x, k);
+    ay = side16(v1->y, v0->y, k);
+    az = side16(v1->z, v0->z, k);
+    bx = side16(v2->x, v0->x, k);
+    by = side16(v2->y, v0->y, k);
+    bz = side16(v2->z, v0->z, k);
+    nx = (mul16(ay, bz) >> 1) - (mul16(az, by) >> 1);
+    ny = (mul16(az, bx) >> 1) - (mul16(ax, bz) >> 1);
+    nz = (mul16(ax, by) >> 1) - (mul16(ay, bx) >> 1);
+    m = nx < 0 ? -nx : nx;
+    if ((ny < 0 ? -ny : ny) > m)
+        m = ny < 0 ? -ny : ny;
+    if ((nz < 0 ? -nz : nz) > m)
+        m = nz < 0 ? -nz : nz;
+    while (m > 16383) {
+        m >>= 1;
+        nx >>= 1;
+        ny >>= 1;
+        nz >>= 1;
+    }
+    return mul16((int16_t)nx, v0->x) + mul16((int16_t)ny, v0->y) + mul16((int16_t)nz, v0->z) >= 0;
+}
+
+
 static void draw_triangle(const struct vertex *v0, const struct vertex *v1, const struct vertex *v2)
 {
     struct vertex *a = poly_a, *b = poly_b;
     uint8_t n, i;
-    int8_t ax, ay, az, bx, by, bz;
-    int16_t nx, ny, nz;
     int32_t t;
 
-    /* Culling, in eye space, in units of 128 so that the sides fit eight
-       bits and their products sixteen: coarse, but a face this cannot
-       tell is edge-on. */
-    ax = (int8_t)((v1->x - v0->x) >> 7);
-    ay = (int8_t)((v1->y - v0->y) >> 7);
-    az = (int8_t)((v1->z - v0->z) >> 7);
-    bx = (int8_t)((v2->x - v0->x) >> 7);
-    by = (int8_t)((v2->y - v0->y) >> 7);
-    bz = (int8_t)((v2->z - v0->z) >> 7);
-    nx = (int16_t)(ay * bz - az * by);
-    ny = (int16_t)(az * bx - ax * bz);
-    nz = (int16_t)(ax * by - ay * bx);
-    if (nx * (int16_t)(v0->x >> 7) + ny * (int16_t)(v0->y >> 7) + nz * (int16_t)(v0->z >> 7) >= 0)
+    if (faces_away(v0, v1, v2))
         return;
     a[0] = *v0;
     a[1] = *v1;
