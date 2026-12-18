@@ -1,6 +1,6 @@
 /* The Game Boy side of the full-screen menus made at build time: see
-   native_tiles.c, and native_put.s for the copying, which is in the first
-   bank because it maps the bank of the tiles. */
+   native_tiles.c, and native_put.s for the part of the copying that is in
+   the first bank because it maps the bank of the tiles. */
 #ifndef NATIVE_GB_H
 #define NATIVE_GB_H
 
@@ -44,24 +44,12 @@ extern uint8_t gb_cgb;
 void native_palette(uint8_t shades);
 #endif
 
-/* native_put.s. Video RAM is written between the lines being drawn, four
-   bytes at a time, as flush_tiles does. */
-/* 8 bytes to the first bit plane of the tile at `tile`. */
-void native_put_tile(uint8_t *tile, const uint8_t *bytes);
+/* native_put.s, in the first bank. */
 /* 8 bytes from the tiles' bank to `out`. */
 void native_get_far(uint8_t *out, const uint8_t *bytes);
-/* 20 bytes, a row of the tile map. */
-void native_put_row(uint8_t *map, const uint8_t *bytes);
-void native_put_byte(uint8_t *at, uint8_t value);
-/* A row of a screen: the tiles of its made cells copied to theirs, the
-   row's first at `tiles`, and native_map_row filled in, each cell's own
-   tile being native_first + its column. A cell whose tile in native_old,
-   the screen up's, is the same is not copied again. Returns the next
-   row. */
-extern uint8_t native_first, native_map_row[20];
-extern uint16_t native_old[20];
-const uint16_t *native_row(const uint16_t *row, uint8_t *tiles);
-/* A row of lcd_fb's 20 cells, from its first byte, to their tiles. */
-void native_fb_row(uint8_t *tiles, const uint8_t *fb);
+/* The tiles of a list, from the tiles' bank to the first bit plane of
+   theirs: where each one's 8 bytes are and then the tile they go to; a
+   first address under 0x100 ends it. Returns what follows that. */
+const uint8_t *native_copy(const uint8_t *list);
 
 #endif
