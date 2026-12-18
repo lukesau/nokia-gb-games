@@ -406,22 +406,22 @@ static void span(int16_t x0, int16_t x1)
 }
 
 
-/* A textured span: u and v at x0 and x1 in 8.8 across the texture, which
-   is black where its bit is set, else white. */
-/* A textured span: u and v at x0 and x1 in 8.8 across the texture, which
-   is black where its bit is set, else white. */
+/* A textured span: u and v at x0 and x1, 0 to 255 across the texture in
+   8.8; the texture is black where its bit is set, else white. */
 static void span_textured(int16_t x0, int16_t x1, int32_t u0, int32_t v0, int32_t u1, int32_t v1)
 {
     uint8_t *row = row_at;
     int16_t n = (int16_t)(x1 - x0);
     uint16_t r, u, v, du, dv;
     uint8_t x, end, mask = (uint8_t)(texture_size - 1), wide = texture_size == 32, bit;
+    /* 256 steps across the texture's 32 texels, or 16. */
+    uint8_t shift = wide ? 11 : 12;
 
     if (n <= 0 || x0 >= MK_W || x1 <= 0)
         return;
     r = recip((uint16_t)n);
-    /* u and v in 8.8, kept to sixteen bits: only (u >> 8) & mask is read,
-       so their top bits never matter, and the steps may wrap. */
+    /* u and v in 8.8, kept to sixteen bits, which hold all of the
+       texture; the steps may wrap. */
     du = (uint16_t)(mul16((int16_t)((u1 - u0) >> 4), (int16_t)r) >> 12);
     dv = (uint16_t)(mul16((int16_t)((v1 - v0) >> 4), (int16_t)r) >> 12);
     u = (uint16_t)u0;
@@ -439,7 +439,7 @@ static void span_textured(int16_t x0, int16_t x1, int32_t u0, int32_t v0, int32_
     bit = (uint8_t)(0x80 >> (x & 7));
     row += x >> 3;
     for (; x < end; x++, u += du, v += dv) {
-        uint8_t tx = (uint8_t)((u >> 8) & mask), ty = (uint8_t)((v >> 8) & mask);
+        uint8_t tx = (uint8_t)((u >> shift) & mask), ty = (uint8_t)((v >> shift) & mask);
         uint8_t at = (uint8_t)((wide ? ty << 2 : ty << 1) + (tx >> 3));
 
         if (texture[at] & (0x80 >> (tx & 7)))
