@@ -1,6 +1,6 @@
 # Nokia 3410 games for Game Boy and GBA
 
-![The first screen, the Select game list and Snake II being played on the Game Boy, at the phone's size and in full screen, where Snake II has its bigger board; Space Impact, Bumper, Bantumi and Link5's panels are blank, as they are not here yet](docs/banner.png)
+![The first screen, the Select game list, and Snake II, Space Impact, Bumper, Bantumi and Link5 being played, on the Game Boy and the Game Boy Advance, each in the phone-sized mode and in full screen; Munkiki's Castles on the Game Boy Advance only](docs/banner.png)
 
 The Nokia 3410 (NHM-2 v5.46) follow-up to the [3310's](../3310/README.md): the 3410's built-in games
 re-implemented in C from a map of the firmware, with their data read from
