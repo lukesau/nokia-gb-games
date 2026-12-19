@@ -22,14 +22,16 @@ this repository.
 ![The 5110's first screen, list of games, and Memory, Snake and Logic being played](5110/docs/banner.png)
 
 Each game follows its phone's own: the menus, the speeds, the scoring, the
-levels and the sounds, checked against the firmware running in MAME frame
-by frame. Each ROM can also be played in a full-screen mode with menus of
-its own, and there Snake is played on a board the size of the console's
-screen.
+levels and the sounds, checked against the firmware frame by frame: running
+in MAME for the 3210, 3310 and 3410, and in a Unicorn harness for the 5110,
+whose firmware MAME does not run. Each ROM can also be played in a
+full-screen mode with menus of its own, and there Snake is played on a
+board the size of the console's screen.
 
 The maps of the firmware, the tracing tools and the evidence are in a fork
 of the Nokia DCT3 MAME project, <https://github.com/lukesau/nokia-dct3-re>
-(branch `games/re-3310` and its `docs/games_*.md`).
+(branches `games/re-3310`, `games/re-3410` and `games/re-5110`, and their
+`docs/games_*.md`).
 
 ## Why a re-implementation
 
@@ -40,12 +42,14 @@ the 3210 and the GBA share the same ARM7TDMI core. Endianness foiled it: the
 packs bytes into words and pulls fields out by shifting, and reads 16-bit
 values from byte records), while the GBA is little-endian. Re-implementing
 the games in C was the way out, and it also made a Game Boy build possible.
-The 3310 and 3410 followed the same way.
+The 3310, 3410 and 5110 followed the same way.
 
 ## Layout
 
-- `3210/`, `3310/`, `3410/`: one port per phone, each a project of its own
-  with its Makefile, core, platform layers, tools and README.
+- `3210/`, `3310/`, `3410/`, `5110/`: one port per phone, each a project of
+  its own with its Makefile, core, platform layers, tools and README.
+- `common/classic/`: Snake and Memory, which the 3210 and the 5110 build
+  from the same code, with their menus, and Logic for the 5110.
 - `common/bantumi/`: Bantumi, which the 3310 and the 3410 build from the
   same code, each with its own `core/bantumi_phone.h`.
 - `common/`: the code the ports share: the LCD buffer and its blits, the
@@ -55,8 +59,8 @@ The 3310 and 3410 followed the same way.
   mGBA setup script. Each port compiles it against its own `lcd.h`, so it
   draws at that phone's screen size.
 - `tools/` (ignored): the SameBoy and mGBA clones the headless checks are
-  built on, shared by the three ports (`make setup`).
-- `docs/combined-rom.md`: the plan for one ROM holding all three phones,
+  built on, shared by the four ports (`make setup`).
+- `docs/combined-rom.md`: the plan for one ROM holding all the phones,
   picked on the first screen.
 - `docs/authenticity.md`: how faithful each port is, game by game: what is
   from the firmware's code, what from its data, what from watching the
@@ -66,10 +70,10 @@ The 3310 and 3410 followed the same way.
   test`, `make check-golden`, `make check-gb`, `make cards` and so on;
   `make -C 3310 <target>` runs one port's.
 
-The ports began as three repositories and were brought together here with
-their histories. They share one version number, `GAME_VERSION` in
-`common/core/version.h` (now v1.4), shown on each first screen and About
-page.
+The 3210, 3310 and 3410 ports began as three repositories and were brought
+together here with their histories; the 5110 was added here. They share
+one version number, `GAME_VERSION` in `common/core/version.h` (now v1.4),
+shown on each first screen and About page.
 
 ## Building
 
