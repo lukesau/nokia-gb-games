@@ -17,7 +17,9 @@ this repository.
 
 ![The 3310's first screen, list of games, and Snake II, Space Impact, Bantumi and Pairs II being played](3310/docs/banner.png)
 
-![The 3410's first screen, Select game list and Snake II being played](3410/docs/banner.png)
+![The 3410's first screen, Select game list, and Snake II, Space Impact, Bumper, Bantumi, Link5 and Munkiki's Castles being played](3410/docs/banner.png)
+
+![The 5110's first screen, list of games, and Memory, Snake and Logic being played](5110/docs/banner.png)
 
 Each game follows its phone's own: the menus, the speeds, the scoring, the
 levels and the sounds, checked against the firmware running in MAME frame
