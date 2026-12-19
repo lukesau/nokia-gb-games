@@ -1,5 +1,7 @@
 # Nokia 5110 games for Game Boy and Game Boy Advance
 
+![The first screen, the list of games, and Memory, Snake and Logic being played, on the Game Boy and the Game Boy Advance, each in the phone-sized mode and in full screen](docs/banner.png)
+
 The Nokia 5110 (NSE-1 v5.28) built-in games: Memory, Snake and Logic, as a
 Game Boy ROM (`.gb`) and a Game Boy Advance ROM (`.gba`).
 
