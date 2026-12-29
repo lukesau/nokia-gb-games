@@ -1,13 +1,16 @@
 /* Runs a GBA ROM headlessly in mGBA's core and saves the screen.
 
-   Usage: gba_shot ROM.gba OUT.bmp FRAMES [KEYS FROM TO]
+   Usage: gba_shot ROM.gba OUT.bmp FRAMES [KEYS FROM TO]...
 
    KEYS is a mask of buttons held from frame FROM up to frame TO (bit 0 A,
-   1 B, 2 Select, 3 Start, 4 Right, 5 Left, 6 Up, 7 Down). If the
+   1 B, 2 Select, 3 Start, 4 Right, 5 Left, 6 Up, 7 Down); more such
+   triples press more. If the
    environment variable GBA_SHOT_AUDIO names a file, the left channel's
    samples are written to it as raw signed 16-bit at 32768 Hz. The ROM is
    given a rumble cartridge's motor, and "rumble FRAME ON" is printed
-   whenever the ROM switches it.
+   whenever the ROM switches it. If GBA_SHOT_SAVE names a file, it is the
+   cartridge's RAM: read at the start (made if it is not there) and
+   written as the ROM writes.
 
    The picture is a 32-bit BMP in the layout SameBoy's tester writes, so the
    same tools read both. Built against the library scripts/setup-mgba.sh
@@ -22,6 +25,8 @@
 #include <mgba/core/log.h>
 #include <mgba/internal/gba/gba.h>
 #include <mgba/internal/gba/cart/gpio.h>
+#include <mgba-util/vfs.h>
+#include <fcntl.h>
 
 static void quiet(struct mLogger *logger, int category, enum mLogLevel level, const char *format, va_list args)
 {
@@ -61,20 +66,16 @@ int main(int argc, char **argv)
     struct mCore *core;
     unsigned width, height, x, y;
     color_t *pixels;
-    long frames, frame, keys = 0, from = 0, to = 0;
+    long frames, frame;
+    int press;
     FILE *out, *audio = NULL;
     const char *audio_path;
 
-    if (argc != 4 && argc != 7) {
+    if (argc < 4 || (argc - 4) % 3) {
         fprintf(stderr, "usage: gba_shot ROM.gba OUT.bmp FRAMES [KEYS FROM TO]\n");
         return 2;
     }
     frames = strtol(argv[3], NULL, 10);
-    if (argc == 7) {
-        keys = strtol(argv[4], NULL, 0);
-        from = strtol(argv[5], NULL, 10);
-        to = strtol(argv[6], NULL, 10);
-    }
     mLogSetDefaultLogger(&logger);
 
     core = mCoreFind(argv[1]);
@@ -90,6 +91,14 @@ int main(int argc, char **argv)
         fprintf(stderr, "%s: cannot load\n", argv[1]);
         return 1;
     }
+    if (getenv("GBA_SHOT_SAVE")) {
+        struct VFile *save = VFileOpen(getenv("GBA_SHOT_SAVE"), O_CREAT | O_RDWR);
+
+        if (!save || !core->loadSave(core, save)) {
+            fprintf(stderr, "%s: cannot use as the save\n", getenv("GBA_SHOT_SAVE"));
+            return 1;
+        }
+    }
     core->setPeripheral(core, mPERIPH_RUMBLE, &rumble);
     GBAHardwareInitRumble(&((struct GBA *)core->board)->memory.hw);
     core->reset(core);
@@ -102,7 +111,12 @@ int main(int argc, char **argv)
     }
     for (frame = 0; frame < frames; frame++) {
         frame_now = frame;
-        core->setKeys(core, frame >= from && frame < to ? (uint32_t)keys : 0);
+        uint32_t keys = 0;
+
+        for (press = 4; press < argc; press += 3)
+            if (frame >= strtol(argv[press + 1], NULL, 10) && frame < strtol(argv[press + 2], NULL, 10))
+                keys |= (uint32_t)strtol(argv[press], NULL, 0);
+        core->setKeys(core, keys);
         core->runFrame(core);
         if (audio) {
             static short samples[AUDIO_SAMPLES];
