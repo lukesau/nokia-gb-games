@@ -571,10 +571,10 @@ static void draw_hint(void)
 {
 #if LCD_HAS_SURROUND
     lcd_view_full();
-    font_draw(&font_small_plain, (LCD_FB_WIDTH - font_text_width(&font_small_plain, text_full_screen_hint)) / 2,
-              LCD_FB_HEIGHT - font_height(&font_small_plain) - 2, text_full_screen_hint, 1);
-    font_draw(&font_small_plain, LCD_FB_WIDTH - font_text_width(&font_small_plain, GAME_VERSION) - 2,
-              LCD_FB_HEIGHT - font_height(&font_small_plain) - 2, GAME_VERSION, 1);
+    font_draw(&font_tiny_plain, (LCD_FB_WIDTH - font_text_width(&font_tiny_plain, text_full_screen_hint)) / 2,
+              LCD_FB_HEIGHT - font_height(&font_tiny_plain) - 2, text_full_screen_hint, 1);
+    font_draw(&font_tiny_plain, LCD_FB_WIDTH - font_text_width(&font_tiny_plain, GAME_VERSION) - 2,
+              LCD_FB_HEIGHT - font_height(&font_tiny_plain) - 2, GAME_VERSION, 1);
     lcd_view_phone();
     surround_used = 1;
 #endif
@@ -2624,7 +2624,7 @@ void menu_draw(void)
         if (id != NATIVE_NONE && native_fb_show(id)) {
             if (screen == SCREEN_MAIN) {
                 surround_used = LCD_HAS_SURROUND;
-                phone_switch_draw(&font_small_plain, "Nokia 3410");
+                phone_switch_draw(&font_tiny_plain, "Nokia 3410");
             }
             if (native_listed())
                 native_cursor(native_selection());
