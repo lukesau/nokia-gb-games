@@ -6,11 +6,12 @@
 PORTS := 3210 3310 3410 5110
 GBA_PORTS := 3210 3310 3410 5110
 
-.PHONY: help gb gba test check-golden check-menus check-gb check-gba cards setup clean
+.PHONY: help gb gba combined test check-golden check-menus check-gb check-gba cards setup clean
 
 help:
 	@echo "make gb             the Game Boy ROMs of all four ports"
 	@echo "make gba            the GBA ROMs"
+	@echo "make combined       one GBA ROM with all four phones (combined/)"
 	@echo "make test           the host checks of every port"
 	@echo "make check-golden   every port's games against recorded runs of the firmware"
 	@echo "make check-menus    the 3310's and 3410's menu pages against the phones' own"
@@ -28,6 +29,9 @@ gb test check-golden check-gb cards clean:
 
 gba check-gba:
 	$(call each,$(GBA_PORTS))
+
+combined:
+	$(MAKE) -C combined gba
 
 check-menus:
 	$(call each,3310 3410)

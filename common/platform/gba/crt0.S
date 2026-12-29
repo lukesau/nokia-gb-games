@@ -2,6 +2,14 @@
 @ checksum (and the logo, when given one) after linking. The port's
 @ Makefile names the cartridge: GBA_TITLE, up to 12 characters, and
 @ GBA_CODE, 4.
+@
+@ In the ROM of all the phones (../../../combined) each phone is built with
+@ PHONE_SWITCH and keeps only its interrupt handler; the header and the
+@ startup are the launcher's, built with GBA_LAUNCHER.
+#ifdef PHONE_SWITCH
+    .text
+    .arm
+#else
     .section .crt0, "ax"
     .arm
     .global _start
@@ -63,11 +71,34 @@ reset:
     mov     lr, pc
     bx      r0
 3:  b       3b
+    .pool
+
+#ifdef GBA_LAUNCHER
+@ Starts over with empty stacks, for the launcher to enter another phone.
+    .global launcher_restart
+    .type   launcher_restart, %function
+launcher_restart:
+    mov     r0, #0x12
+    msr     cpsr_c, r0
+    ldr     sp, =__sp_irq
+    mov     r0, #0x1f
+    msr     cpsr_c, r0
+    ldr     sp, =__sp_usr
+    ldr     r0, =launcher_run
+    mov     lr, pc
+    bx      r0
+5:  b       5b
+    .pool
+#endif
+#endif
+
+#ifndef GBA_LAUNCHER
 
 @ Interrupt handler, entered from the BIOS in ARM mode with r0-r3, r12 and
 @ lr saved. Acknowledges whatever fired, counts vertical blanks and moves
 @ the sound in progress on at each interrupt of timer 2.
     .global irq_handler
+    .type   irq_handler, %function
 irq_handler:
     mov     r0, #0x04000000
     add     r0, r0, #0x200
@@ -106,3 +137,4 @@ irq_handler:
     ldmfd   sp!, {lr}
     bx      lr
     .pool
+#endif

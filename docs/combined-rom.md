@@ -1,8 +1,8 @@
-# One ROM for the three phones
+# One ROM for all the phones
 
-A plan for a single `.gb` and a single `.gba` that hold all three ports.
-The first screen picks the phone with up and down; A starts that phone just
-as its own ROM starts today. Nothing here is built yet.
+A single `.gba` that holds all four ports is built (see "GBA: built"
+below). The rest of this is the plan from when there were three phones, for
+a single `.gb` and a picker screen; none of that is built.
 
 ## The first screen
 
@@ -117,38 +117,45 @@ That is about 14 banks, a 256 KB MBC5 ROM (`-yo 16`), rumble type `0x1e`.
 - **VRAM.** Each phone sets up its own tiles and maps in `init`, as it does
   at power-on today. The picker reloads its own on the way back.
 
-## GBA: one link, each phone's names hidden
+## GBA: built (`combined/`)
 
-The GBA has room for everything at once (the 3310 is 85 KB of ROM and
-11.5 KB of RAM), so one link works if the names are kept apart:
+`make combined` builds `combined/build/nokia-games.gba`, all four phones in
+one ROM. There is no picker screen: each phone's first screen is as in its
+own ROM, with its name above the LCD and two arrows beside it, and up and
+down there go to the phone before and after (5110, 3210, 3310, 3410, and
+round again). Start and A do what they do in the phone's ROM. The ROM
+starts on the phone last used.
 
-1. Each phone's objects (with its own copy of `common/` built at its screen
-   size) are linked into one relocatable object (`ld -r`).
-2. `objcopy --keep-global-symbol=phone_3310 ...` makes every other symbol
-   local, so nothing collides.
-3. The launcher, picker, libc and crt0 are linked once with the three
-   objects.
+- Each phone is its port as it is. Its Makefile's `phone.o` rule compiles
+  the same sources as its ROM, with `PHONE_SWITCH`, into one relocatable
+  object (`gcc -r`), and `objcopy` hides every name in it but its entry,
+  `phone_3310_main`. So `menu_draw` and the rest exist four times, each at
+  its phone's screen size, and nothing is shared or deduplicated.
+- `combined/launcher.c` has the cartridge header and the startup. The
+  phones run one at a time, so `combined.ld` puts every phone's variables
+  at the same address in the internal work RAM; the launcher copies the
+  starting phone's first values there, clears the rest and calls its entry.
+- Going to another phone (`platform_switch_phone`, called by the menu on
+  its first screen) is a restart: the stacks are emptied and the next
+  phone is started like the first.
+- The cartridge RAM's first bytes are the launcher's (the phone last
+  used); each phone's records are at its `GBA_SAVE_OFFSET`, 0x1000 apart,
+  all within 32 KB. Saves of the separate ROMs are not read.
 
-Each phone exports one `const struct phone` with its name, its games' names,
-its picker picture, and `init` / `frame` / `vblank` / `timer` entries. The
-per-phone GBA `main.c` becomes that struct plus its loop body. Save memory
-is the 64 KB of SRAM, split into fixed regions per phone, with
-`platform_*_load/save` given a base offset.
-
-The same `ld -r` + `objcopy` trick also builds a host version of the
-combined ROM for the frame and replay checks.
+Checked in mGBA (`common/tools/gba_shot.c`): every phone is reached with
+up and down and round again; each phone's menus after the same presses
+are the same picture as in its own ROM; a setting changed in three of the
+phones lands in that phone's part of the save and the others' are left;
+the phone last used comes back after a restart. A game's random choices
+differ from the same presses in the separate ROM, since the time it starts
+at does.
 
 ## Building it
 
-- `make combined` at the top level builds `nokia-phones.gb` and
-  `nokia-phones.gba` from whichever phones' assets exist. A missing dump
-  leaves that phone out of the picker; it is not an error.
+- `make combined` at the top level builds the GBA ROM above. It needs all
+  four phones' dumps. The Game Boy ROM is not built.
 - The separate ROMs stay as they are, and stay the reference: the menu and
-  golden checks keep running on them. The combined build adds one check,
-  that each phone entered from the picker draws the same first frames as
-  its own ROM.
-- The 3410 has no GBA platform layer yet. On the GBA the picker lists it
-  once that exists.
+  golden checks keep running on them.
 
 ## The common library, in order
 

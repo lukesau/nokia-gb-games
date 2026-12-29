@@ -60,8 +60,10 @@ The 3310, 3410 and 5110 followed the same way.
   draws at that phone's screen size.
 - `tools/` (ignored): the SameBoy and mGBA clones the headless checks are
   built on, shared by the four ports (`make setup`).
-- `docs/combined-rom.md`: the plan for one ROM holding all the phones,
-  picked on the first screen.
+- `combined/`: one GBA ROM holding all four phones (`make combined`): up
+  and down on a phone's first screen go to the next phone.
+  `docs/combined-rom.md` says how it is put together, and has the plan for
+  a Game Boy one.
 - `docs/authenticity.md`: how faithful each port is, game by game: what is
   from the firmware's code, what from its data, what from watching the
   phone in MAME, and what is the port's own. `docs/authenticity-audit.md`
@@ -86,6 +88,7 @@ and `arm-none-eabi-gcc` for the GBA. Then, for example:
 make setup        # SameBoy and mGBA for the headless checks
 make -C 3310 dump # the flash image from the firmware files
 make gb gba
+make combined     # all four phones in one GBA ROM
 make cards        # copy the ROMs to the flash carts
 ```
 

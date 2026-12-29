@@ -1,4 +1,5 @@
 #include "menu.h"
+#include "phone_switch.h"
 
 #include "font.h"
 #include "game.h"
@@ -1215,6 +1216,10 @@ static void handle_key(uint8_t key)
         key = MENU_KEY_SELECT;
     switch (screen) {
     case SCREEN_MAIN:
+#ifdef PHONE_SWITCH
+        if (key == MENU_KEY_UP || key == MENU_KEY_DOWN)
+            platform_switch_phone(key == MENU_KEY_DOWN);
+#endif
         if (key == MENU_KEY_SELECT) {
             full_screen = start && LCD_HAS_SURROUND;
             resume = RESUME_NONE;
@@ -1500,8 +1505,10 @@ void menu_draw(void)
         uint16_t id = menu_native_id();
 
         if (id != NATIVE_NONE && native_fb_show(id)) {
-            if (screen == SCREEN_MAIN)
+            if (screen == SCREEN_MAIN) {
                 surround_used = LCD_HAS_SURROUND;
+                phone_switch_draw(&font_small_plain, PHONE_NAME);
+            }
             drawn_screen = screen;
             drawn_selection = screen == SCREEN_GAMES ? game : screen == SCREEN_LEVEL ? level_choice : item;
             if (screen == SCREEN_GAMES || screen == SCREEN_GAME)

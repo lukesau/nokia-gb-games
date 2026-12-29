@@ -248,6 +248,16 @@ $(BUILD)/gba/nokia$(PHONE).elf $(BUILD)/gba/nokia$(PHONE)-keys.elf: $(GBA_SRC) $
 	@mkdir -p $(BUILD)/gba
 	$(ARM_CC) $(ARM_CFLAGS) $(GBA_FB) '-DGBA_TITLE="NOKIA$(PHONE)"' '-DGBA_CODE="$(GBA_CODE)"' "-DGBA_SAVE_ID='$(GBA_SAVE_ID)'" -Icore -I$(CLASSIC) -I$(COMMON)/core -I$(ASSETS) -I$(COMMON)/platform/gba/include -DNATIVE_PLATFORM_FB '-DSTART_KEYS="$(if $(findstring keys,$@),$(KEYS))"' -nostdlib -T $(COMMON)/platform/gba/gba.ld -Wl,--no-warn-rwx-segments -Wl,-Map,$(basename $@).map -o $@ $(GBA_SRC) -lgcc
 
+# The phone as one object for the ROM of all the phones (../combined):
+# every name in it hidden but its entry, phone_$(PHONE)_main.
+GBA_SAVE_OFFSET ?= 0
+$(BUILD)/gba/phone.o: $(GBA_SRC) $(CORE_HDR) FORCE
+	@mkdir -p $(BUILD)/gba
+	$(ARM_CC) $(ARM_CFLAGS) $(GBA_FB) '-DGBA_TITLE="NOKIA$(PHONE)"' '-DGBA_CODE="$(GBA_CODE)"' "-DGBA_SAVE_ID='$(GBA_SAVE_ID)'" -Icore -I$(CLASSIC) -I$(COMMON)/core -I$(ASSETS) -I$(COMMON)/platform/gba/include -DNATIVE_PLATFORM_FB '-DSTART_KEYS="$(KEYS)"' -DPHONE_SWITCH -DGBA_SAVE_OFFSET=$(GBA_SAVE_OFFSET) -nostdlib -r -o $@.all $(GBA_SRC)
+	$(ARM_CC:gcc=objcopy) --redefine-sym main=phone_$(PHONE)_main $@.all $@.named
+	$(ARM_CC:gcc=objcopy) --keep-global-symbol=phone_$(PHONE)_main $@.named $@
+	@rm -f $@.all $@.named
+
 # The full-screen menus made at build time, drawn by the host build of the
 # core at the GBA's size (native_tiles.h).
 $(BUILD)/gba/native_data.c: $(BUILD)/frame_gba

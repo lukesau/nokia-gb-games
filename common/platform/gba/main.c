@@ -95,7 +95,12 @@
    0 to 2) and its check byte; then a record for each of the core's slots
    past the games: on the 3310 Pairs II's Puzzle's (Time trial has the
    game's), on the 3410 Snake II's top score per maze. */
-#define SAVE ((volatile uint8_t *)0x0e000000)
+#ifndef GBA_SAVE_OFFSET
+/* Where the port's records start: in the ROM of all the phones each has a
+   part of the cartridge RAM. */
+#define GBA_SAVE_OFFSET 0
+#endif
+#define SAVE ((volatile uint8_t *)(0x0e000000 + GBA_SAVE_OFFSET))
 #define SAVE_SIGNATURE_0 'N'
 #define SAVE_SIGNATURE_1 GBA_SAVE_ID
 #define SAVE_OPTIONS (2 + GAME_COUNT * 4)
@@ -440,6 +445,8 @@ int main(void)
        sounds: 510 counts of 65536 Hz. */
     REG_TM2CNT_L = (uint16_t)(0x10000 - GAMES_UNIT_US * 65536ul / 1000000);
     REG_TM2CNT_H = 0x00c2;
+    /* What is held as it starts is not a press. */
+    pad_last = (uint16_t)~REG_KEYINPUT;
     REG_IE = 0x0021; /* vertical blank and timer 2 */
     REG_IME = 1;
 

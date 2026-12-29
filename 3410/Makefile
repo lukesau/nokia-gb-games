@@ -757,6 +757,17 @@ $(BUILD)/gba/nokia3410.elf $(BUILD)/gba/nokia3410-keys.elf: $(GBA_SRC) $(CORE_HD
 	$(ARM_CC) $(ARM_CFLAGS) $(GBA_FB) -Icore -I$(COMMON)/core -I$(COMMON)/bantumi -I$(ASSETS) -I$(COMMON)/platform/gba/include -DNATIVE_PLATFORM_FB \
 		'-DGBA_TITLE="NOKIA3410"' '-DSLOW_RAM=__attribute__((section(".ewram_bss")))' '-DGBA_CODE="N34E"' "-DGBA_SAVE_ID='4'" '-DSTART_KEYS="$(if $(findstring keys,$@),$(KEYS))"' -nostdlib -T $(COMMON)/platform/gba/gba.ld -Wl,--no-warn-rwx-segments -Wl,-Map,$(basename $@).map -o $@ $(GBA_SRC) -lgcc
 
+# The phone as one object for the ROM of all the phones (../combined):
+# every name in it hidden but its entry, phone_3410_main.
+GBA_SAVE_OFFSET ?= 0
+$(BUILD)/gba/phone.o: $(GBA_SRC) $(CORE_HDR) FORCE
+	@mkdir -p $(BUILD)/gba
+	$(ARM_CC) $(ARM_CFLAGS) $(GBA_FB) -Icore -I$(COMMON)/core -I$(COMMON)/bantumi -I$(ASSETS) -I$(COMMON)/platform/gba/include -DNATIVE_PLATFORM_FB \
+		'-DGBA_TITLE="NOKIA3410"' '-DSLOW_RAM=__attribute__((section(".ewram_bss")))' '-DGBA_CODE="N34E"' "-DGBA_SAVE_ID='4'" '-DSTART_KEYS="$(KEYS)"' -DPHONE_SWITCH -DGBA_SAVE_OFFSET=$(GBA_SAVE_OFFSET) -nostdlib -r -o $@.all $(GBA_SRC)
+	$(ARM_CC:gcc=objcopy) --redefine-sym main=phone_3410_main $@.all $@.named
+	$(ARM_CC:gcc=objcopy) --keep-global-symbol=phone_3410_main $@.named $@
+	@rm -f $@.all $@.named
+
 # The full-screen menus made at build time, drawn by the host build of the
 # core at the GBA's size (native_tiles.h).
 $(BUILD)/gba/native_data.c: $(BUILD)/frame_gba

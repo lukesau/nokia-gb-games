@@ -1,4 +1,5 @@
 #include "menu.h"
+#include "phone_switch.h"
 #include "menu_header.h"
 
 #include <string.h>
@@ -1843,6 +1844,10 @@ static uint8_t handle_key(uint8_t key)
             screen = SCREEN_SI_MENU;
         return 1;
     case SCREEN_MAIN:
+#ifdef PHONE_SWITCH
+        if (key == MENU_KEY_UP || key == MENU_KEY_DOWN)
+            platform_switch_phone(key == MENU_KEY_DOWN);
+#endif
         if (key == MENU_KEY_SELECT) {
             full_screen = start && LCD_HAS_SURROUND;
             screen = SCREEN_GAMES;
@@ -2617,8 +2622,10 @@ void menu_draw(void)
         uint16_t id = menu_native_id();
 
         if (id != NATIVE_NONE && native_fb_show(id)) {
-            if (screen == SCREEN_MAIN)
+            if (screen == SCREEN_MAIN) {
                 surround_used = LCD_HAS_SURROUND;
+                phone_switch_draw(&font_small_plain, "Nokia 3410");
+            }
             if (native_listed())
                 native_cursor(native_selection());
             board_drawn = 0;
