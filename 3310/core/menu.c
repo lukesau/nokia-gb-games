@@ -529,14 +529,15 @@ static void draw_row(uint8_t row, const char *label, uint8_t selected)
     font_draw(&font_small_bold, 2, y + 1, label, !selected);
 }
 
-/* The hint for the full-screen variant, in the space under the phone's LCD,
-   and the port's version in the bottom right corner of the screen. */
+/* The hint for the full-screen variant and the port's version, on the
+   screen's bottom line under the phone's LCD: the hint in the middle, the
+   version in the right corner. */
 static void draw_hint(void)
 {
 #if LCD_HAS_SURROUND
     lcd_view_full();
     font_draw(&font_small_plain, (LCD_FB_WIDTH - font_text_width(&font_small_plain, text_full_screen_hint)) / 2,
-              LCD_BELOW_PHONE + 8, text_full_screen_hint, 1);
+              LCD_FB_HEIGHT - font_small_plain.height - 2, text_full_screen_hint, 1);
     font_draw(&font_small_plain, LCD_FB_WIDTH - font_text_width(&font_small_plain, GAME_VERSION) - 2,
               LCD_FB_HEIGHT - font_small_plain.height - 2, GAME_VERSION, 1);
     lcd_view_phone();
